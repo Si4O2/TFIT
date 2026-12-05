@@ -27,14 +27,18 @@ var colors = {
 
 function hiddenLeftTable(){ return false }
 
-let VERSION = { num: "1.003", name: "Literally nothing" }
+let VERSION = { num: "1.003.1", name: "Literally nothing" }
 
 function changelog(){
 	return i18n(`
 		<br><br><br><h1>更新日志:</h1><br>(存在<span style='color: red'>剧透警告</span>)<br><br>
 		<span style="font-size: 22px;">
-		<h3>v1.003 直到永恒之前 26/11/08</h3><br>
-		- 更新无限升级（全部）<br>
+		<h2>交流群：317351448</h2><br>
+		<h3>v1.003.1 直到永恒之前-patch1
+		26/12/05</h3><br>
+		- 该项目已于12/05投到github上 欢迎来我的交流群讨论!<br>
+		- 新增小游戏层级（e60ip解锁）<br>
+		- 更新无限升级（全部？）<br>
 		- 更新星星<br>
 		- 新增一个加速里程碑<br>
 		- 残局：60成就（达到永恒）<br><br>
