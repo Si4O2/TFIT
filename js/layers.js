@@ -221,6 +221,8 @@ addLayer("auto", {
                     maxLvl = new Decimal(0);
                 }
                 if (maxLvl.lt(0)) maxLvl = new Decimal(0);
+                // 🛡️ maxLvl 非有限（Infinity/NaN）时不写入，避免 Infinity 污染 prm.buyables
+                if (maxLvl.isNaN() || !maxLvl.isFinite()) maxLvl = new Decimal(0);
                 
                 for (let i = 1; i <= 4; i++) {
                     if (inIC32) break;
@@ -368,12 +370,14 @@ return `<div>等级：${formatWhole(lvl)}</div>
             if (inChallenge('inf', 33) && bid > 14) return false;
             let lvl = _getBuyLvl(bid);
             let price = getBuyablePrice(key, lvl);
+            if (!player.points || player.points.isNaN() || !player.points.isFinite()) return false;
             return player.points.gte(price);
         },
         buy() {
             if (inChallenge('inf', 33) && bid > 14) return;
             let lvl = _getBuyLvl(bid);
             let price = getBuyablePrice(key, lvl);
+            if (!player.points || player.points.isNaN() || !player.points.isFinite()) return;
             if (!player.points.gte(price)) return;
             let noCost = (typeof hasAchievement === 'function' && hasAchievement('ach', 51));
             if (typeof hasAchievement === 'function' && hasAchievement('ach', 27)) {
@@ -440,6 +444,10 @@ addLayer("p", {
     update(diff) {
         ensureMultiplierData();
         ensurePrestigeData();
+        // 🛡️ 清理 player.points 的 NaN/Infinity，防止自动购买时把 NaN 传染给 buyable
+        if (!(player.points instanceof Decimal) || player.points.isNaN() || !player.points.isFinite()) {
+            player.points = new Decimal(0);
+        }
         multiplierProduction(diff);
         if (!player.inf || !player.inf.challenge_broken) {
             if (player.points && player.points.gt(MAX_POINTS)) {
@@ -661,8 +669,8 @@ for (let i = 0; i < 10; i++) {
         cost(x) { return getInfBuyablePrice(pid, x); },
         display() {
             ensureInfinityData();
-            let lvl = player.inf.generators[pid] || new Decimal(0);
-            let amount = player.inf.gens[pid] || new Decimal(0);
+            let lvl = sanitizeDec(player.inf.generators[pid], 0);
+            let amount = sanitizeDec(player.inf.gens[pid], 0);
             let price = getInfBuyablePrice(pid, lvl);
             
             let effStr = "";
@@ -672,15 +680,15 @@ for (let i = 0; i < 10; i++) {
                     if (hasAchievement('ach', 51)) eff = eff.mul(1.2);
                     if (hasAchievement('ach', 57)) eff = eff.mul(1.2);
                     if (player.inf.upgrades.includes(23)) eff = eff.mul(5);
-                    if (player.inf.upgrades.includes(24)) eff = eff.mul(player.inf.gp.add(10).log10());
-                    if (player.inf.upgrades.includes(32)) eff = eff.mul(new Decimal(1.5).mul(player.inf.points.add(10).log10()));
+                    if (player.inf.upgrades.includes(24)) eff = eff.mul(sanitizeDec(player.inf.gp, 0).add(10).log10());
+                    if (player.inf.upgrades.includes(32)) eff = eff.mul(new Decimal(1.5).mul(sanitizeDec(player.inf.points, 0).add(10).log10()));
                     if (player.inf.upgrades.includes(42)) {
                         let challCount = getChallengesCompleted();
                         eff = eff.mul(Decimal.pow(32, 0.1 + challCount / 10));
                     }
                     if (player.inf.upgrades.includes(54)) eff = eff.mul(10);
                     if (player.inf.upgrades.includes(63)) {
-                        let g3Count = player.inf.generators[13] || new Decimal(0);
+                        let g3Count = sanitizeDec(player.inf.generators[13], 0);
                         let u63Eff;
                         if (g3Count.lte(0)) u63Eff = new Decimal(1);
                         else if (g3Count.lte("1e10")) u63Eff = g3Count.pow(2).max(1);
@@ -689,30 +697,30 @@ for (let i = 0; i < 10; i++) {
                     }
                 } else if (genIndex === 2) {
                     if (player.inf.upgrades.includes(25)) eff = eff.mul(3);
-                    if (player.inf.upgrades.includes(33)) eff = eff.mul(new Decimal(1.2).mul(player.inf.points.add(10).log10()));
-                    if (player.inf.upgrades.includes(34)) eff = eff.mul(new Decimal(1).add(player.inf.infinity.pow(0.5)));
+                    if (player.inf.upgrades.includes(33)) eff = eff.mul(new Decimal(1.2).mul(sanitizeDec(player.inf.points, 0).add(10).log10()));
+                    if (player.inf.upgrades.includes(34)) eff = eff.mul(new Decimal(1).add(sanitizeDec(player.inf.infinity, 0).pow(0.5)));
                     if (player.inf.upgrades.includes(42)) {
                         let challCount = getChallengesCompleted();
                         eff = eff.mul(Decimal.pow(22.5, 0.1 + challCount / 10));
                     }
                 } else if (genIndex === 3) {
                     if (player.inf.upgrades.includes(51)) {
-                        let inf = player.inf.infinity || new Decimal(0);
+                        let inf = sanitizeDec(player.inf.infinity, 0);
                         eff = eff.mul(new Decimal(1.05).mul(inf.add(1).log10()));
                     }
                     if (player.inf.upgrades.includes(62)) {
-                        let g2Count = player.inf.generators[12] || new Decimal(0);
+                        let g2Count = sanitizeDec(player.inf.generators[12], 0);
                         eff = eff.mul(g2Count.max(1));
                     }
                 } else if (genIndex === 4) {
                     if (player.inf.upgrades.includes(81)) {
-                        let g3Count = player.inf.generators[13] || new Decimal(0);
+                        let g3Count = sanitizeDec(player.inf.generators[13], 0);
                         eff = eff.mul(new Decimal(1.1).mul(g3Count.add(1)));
                     }
                 }
                 // u11 扩展：根据星尘购买项 41 的等级，生效至 g(1+等级)
                 if (player.inf.upgrades.includes(11) && new Decimal(genIndex - 1).lte(getStardustBuyableLvl(41))) {
-                    eff = eff.mul(player.inf.infinity.max(1));
+                    eff = eff.mul(sanitizeDec(player.inf.infinity, 0).max(1));
                 }
                 if (typeof hasAchievement === 'function' && hasAchievement('ach', 76)) eff = eff.mul(2);
                 if (typeof hasAchievement === 'function' && hasAchievement('ach', 82)) {
@@ -720,6 +728,8 @@ for (let i = 0; i < 10; i++) {
                 }
                 if (inChallenge('inf', 31)) eff = eff.mul(1.2);
                 if (hasChallenge('inf', 23)) eff = eff.mul(2);
+                // 🛡️ 显示用的 eff 兜底
+                eff = sanitizeDec(eff, 0);
                 effStr = `<div>每秒产出：${format(eff)} ${genIndex === 1 ? 'GP' : 'g' + (genIndex-1)}</div>`;
             }
 
@@ -730,19 +740,21 @@ for (let i = 0; i < 10; i++) {
         },
         canAfford() {
             ensureInfinityData();
-            let lvl = player.inf.generators[pid] || new Decimal(0);
+            let lvl = sanitizeDec(player.inf.generators[pid], 0);
             let price = getInfBuyablePrice(pid, lvl);
-            return player.inf.points && player.inf.points.gte(price);
+            return player.inf.points && !player.inf.points.isNaN() && player.inf.points.isFinite() && player.inf.points.gte(price);
         },
         buy() {
             ensureInfinityData();
-            let lvl = player.inf.generators[pid] || new Decimal(0);
+            let lvl = sanitizeDec(player.inf.generators[pid], 0);
             let price = getInfBuyablePrice(pid, lvl);
-            if (!player.inf.points || !player.inf.points.gte(price)) return;
+            if (!player.inf.points || player.inf.points.isNaN() || !player.inf.points.isFinite()) return;
+            if (!player.inf.points.gte(price)) return;
             player.inf.points = player.inf.points.sub(price);
             player.inf.generators[pid] = lvl.add(1);
-            if (!player.inf.gens[pid]) player.inf.gens[pid] = new Decimal(0);
-            player.inf.gens[pid] = player.inf.gens[pid].add(1);
+            // 🛡️ gens 兜底后再 +1
+            let curGens = sanitizeDec(player.inf.gens[pid], 0);
+            player.inf.gens[pid] = curGens.add(1);
         },
     };
 }
@@ -753,22 +765,24 @@ _infBuyables[31] = {
     cost(x) { return getStarPrice(player.inf.stars || new Decimal(0)); },
     display() {
         ensureInfinityData();
-        let stars = player.inf.stars || new Decimal(0);
+        let stars = sanitizeDec(player.inf.stars, 0);
         let price = getStarPrice(stars);
         return `<div>当前星星数：${formatWhole(stars)}</div>
             <div>下一颗价格：${format(price)} 无限点数</div>`;
     },
     canAfford() {
         ensureInfinityData();
-        let price = getStarPrice(player.inf.stars || new Decimal(0));
-        return player.inf.points && player.inf.points.gte(price);
+        let price = getStarPrice(sanitizeDec(player.inf.stars, 0));
+        return player.inf.points && !player.inf.points.isNaN() && player.inf.points.isFinite() && player.inf.points.gte(price);
     },
     buy() {
         ensureInfinityData();
-        let stars = player.inf.stars || new Decimal(0);
+        let stars = sanitizeDec(player.inf.stars, 0);
         let price = getStarPrice(stars);
-        if (!player.inf.points || !player.inf.points.gte(price)) return;
+        if (!player.inf.points || player.inf.points.isNaN() || !player.inf.points.isFinite()) return;
+        if (!player.inf.points.gte(price)) return;
         player.inf.points = player.inf.points.sub(price);
+        // 🛡️ 星星累加前兜底
         player.inf.stars = stars.add(1);
     },
 };
@@ -788,13 +802,14 @@ _infBuyables[32] = {
         ensureInfinityData();
         let lvl = getStardustBuyableLvl(32);
         let price = new Decimal(10).pow(new Decimal(36).add(new Decimal(12).mul(lvl)));
-        return player.inf.points && player.inf.points.gte(price);
+        return player.inf.points && !player.inf.points.isNaN() && player.inf.points.isFinite() && player.inf.points.gte(price);
     },
     buy() {
         ensureInfinityData();
         let lvl = getStardustBuyableLvl(32);
         let price = new Decimal(10).pow(new Decimal(36).add(new Decimal(12).mul(lvl)));
-        if (!player.inf.points || !player.inf.points.gte(price)) return;
+        if (!player.inf.points || player.inf.points.isNaN() || !player.inf.points.isFinite()) return;
+        if (!player.inf.points.gte(price)) return;
         player.inf.points = player.inf.points.sub(price);
         player.inf.buyables[32] = lvl.add(1);
     },
@@ -815,13 +830,14 @@ _infBuyables[33] = {
         ensureInfinityData();
         let lvl = getStardustBuyableLvl(33);
         let price = new Decimal(10).pow(new Decimal(39).add(new Decimal(21).mul(lvl)));
-        return player.inf.points && player.inf.points.gte(price);
+        return player.inf.points && !player.inf.points.isNaN() && player.inf.points.isFinite() && player.inf.points.gte(price);
     },
     buy() {
         ensureInfinityData();
         let lvl = getStardustBuyableLvl(33);
         let price = new Decimal(10).pow(new Decimal(39).add(new Decimal(21).mul(lvl)));
-        if (!player.inf.points || !player.inf.points.gte(price)) return;
+        if (!player.inf.points || player.inf.points.isNaN() || !player.inf.points.isFinite()) return;
+        if (!player.inf.points.gte(price)) return;
         player.inf.points = player.inf.points.sub(price);
         player.inf.buyables[33] = lvl.add(1);
     },
@@ -845,14 +861,15 @@ _infBuyables[41] = {
         let lvl = getStardustBuyableLvl(41);
         if (lvl.gte(9)) return false;
         let price = new Decimal(10).pow(new Decimal(6).add(new Decimal(6).mul(lvl)));
-        return player.inf.stardust && player.inf.stardust.gte(price);
+        return player.inf.stardust && !player.inf.stardust.isNaN() && player.inf.stardust.isFinite() && player.inf.stardust.gte(price);
     },
     buy() {
         ensureInfinityData();
         let lvl = getStardustBuyableLvl(41);
         if (lvl.gte(9)) return;
         let price = new Decimal(10).pow(new Decimal(6).add(new Decimal(6).mul(lvl)));
-        if (!player.inf.stardust || !player.inf.stardust.gte(price)) return;
+        if (!player.inf.stardust || player.inf.stardust.isNaN() || !player.inf.stardust.isFinite()) return;
+        if (!player.inf.stardust.gte(price)) return;
         player.inf.stardust = player.inf.stardust.sub(price);
         player.inf.buyables[41] = lvl.add(1);
     },
@@ -873,13 +890,14 @@ _infBuyables[42] = {
         ensureInfinityData();
         let lvl = getStardustBuyableLvl(42);
         let price = new Decimal(10).pow(new Decimal(9).add(new Decimal(3).mul(lvl)));
-        return player.inf.stardust && player.inf.stardust.gte(price);
+        return player.inf.stardust && !player.inf.stardust.isNaN() && player.inf.stardust.isFinite() && player.inf.stardust.gte(price);
     },
     buy() {
         ensureInfinityData();
         let lvl = getStardustBuyableLvl(42);
         let price = new Decimal(10).pow(new Decimal(9).add(new Decimal(3).mul(lvl)));
-        if (!player.inf.stardust || !player.inf.stardust.gte(price)) return;
+        if (!player.inf.stardust || player.inf.stardust.isNaN() || !player.inf.stardust.isFinite()) return;
+        if (!player.inf.stardust.gte(price)) return;
         player.inf.stardust = player.inf.stardust.sub(price);
         player.inf.buyables[42] = lvl.add(1);
     },
@@ -903,14 +921,15 @@ _infBuyables[51] = {
         let lvl = getStardustBuyableLvl(51);
         if (lvl.gte(49)) return false;
         let price = new Decimal(10).pow(new Decimal(12).add(new Decimal(6).mul(lvl)));
-        return player.inf.stardust && player.inf.stardust.gte(price);
+        return player.inf.stardust && !player.inf.stardust.isNaN() && player.inf.stardust.isFinite() && player.inf.stardust.gte(price);
     },
     buy() {
         ensureInfinityData();
         let lvl = getStardustBuyableLvl(51);
         if (lvl.gte(49)) return;
         let price = new Decimal(10).pow(new Decimal(12).add(new Decimal(6).mul(lvl)));
-        if (!player.inf.stardust || !player.inf.stardust.gte(price)) return;
+        if (!player.inf.stardust || player.inf.stardust.isNaN() || !player.inf.stardust.isFinite()) return;
+        if (!player.inf.stardust.gte(price)) return;
         player.inf.stardust = player.inf.stardust.sub(price);
         player.inf.buyables[51] = lvl.add(1);
     },
@@ -934,14 +953,15 @@ _infBuyables[52] = {
         let lvl = getStardustBuyableLvl(52);
         if (lvl.gte(99)) return false;
         let price = new Decimal(10).pow(new Decimal(18).add(new Decimal(6).mul(lvl)));
-        return player.inf.stardust && player.inf.stardust.gte(price);
+        return player.inf.stardust && !player.inf.stardust.isNaN() && player.inf.stardust.isFinite() && player.inf.stardust.gte(price);
     },
     buy() {
         ensureInfinityData();
         let lvl = getStardustBuyableLvl(52);
         if (lvl.gte(99)) return;
         let price = new Decimal(10).pow(new Decimal(18).add(new Decimal(6).mul(lvl)));
-        if (!player.inf.stardust || !player.inf.stardust.gte(price)) return;
+        if (!player.inf.stardust || player.inf.stardust.isNaN() || !player.inf.stardust.isFinite()) return;
+        if (!player.inf.stardust.gte(price)) return;
         player.inf.stardust = player.inf.stardust.sub(price);
         player.inf.buyables[52] = lvl.add(1);
     },
@@ -976,12 +996,15 @@ addLayer("inf", {
             player.inf.lastActiveChallenge = curChallenge;
             hardResetAll();
         }
+        // 🛡️ gens 读值统一走 sanitizeDec
         let currentGens = {};
-        for (let bid of genIds) currentGens[bid] = player.inf.gens[bid] || new Decimal(0);
+        for (let bid of genIds) currentGens[bid] = sanitizeDec(player.inf.gens[bid], 0);
 
-        // 星尘产出
-        let sdGain = getStardustGain().mul(diff);
-        if (sdGain.gt(0)) player.inf.stardust = player.inf.stardust.add(sdGain);
+        // 星尘产出（🛡️ 累加前兜底）
+        let sdGain = sanitizeDec(getStardustGain().mul(diff), 0);
+        if (sdGain.gt(0)) {
+            player.inf.stardust = sanitizeDec(player.inf.stardust, 0).add(sdGain);
+        }
 
         // 成就 #51（id 82）：每个已完成的成就 ×1.02 加成所有生成器效果（每 tick 只算一次）
         let ach82Mult = new Decimal(1);
@@ -991,22 +1014,23 @@ addLayer("inf", {
 
         for (let i = 0; i < 10; i++) {
             let bid = genIds[i];
-            let lvl = player.inf.generators[bid] || new Decimal(0);
+            let lvl = sanitizeDec(player.inf.generators[bid], 0);
             if (lvl.lte(0)) continue;
+            // 🛡️ eff 前身用 sanitizeDec
             let eff = currentGens[bid].mul(new Decimal(2).pow(lvl.sub(1)));
             if (i === 0) {
                 if (hasAchievement('ach', 51)) eff = eff.mul(1.2);
                 if (hasAchievement('ach', 57)) eff = eff.mul(1.2);
                 if (player.inf.upgrades.includes(23)) eff = eff.mul(5);
-                if (player.inf.upgrades.includes(24)) eff = eff.mul(player.inf.gp.add(10).log10());
-                if (player.inf.upgrades.includes(32)) eff = eff.mul(new Decimal(1.5).mul(player.inf.points.add(10).log10()));
+                if (player.inf.upgrades.includes(24)) eff = eff.mul(sanitizeDec(player.inf.gp, 0).add(10).log10());
+                if (player.inf.upgrades.includes(32)) eff = eff.mul(new Decimal(1.5).mul(sanitizeDec(player.inf.points, 0).add(10).log10()));
                 if (player.inf.upgrades.includes(42)) {
                     let challCount = getChallengesCompleted();
                     eff = eff.mul(Decimal.pow(32, 0.1 + challCount / 10));
                 }
                 if (player.inf.upgrades.includes(54)) eff = eff.mul(10);
                 if (player.inf.upgrades.includes(63)) {
-                    let g3Count = player.inf.generators[13] || new Decimal(0);
+                    let g3Count = sanitizeDec(player.inf.generators[13], 0);
                     let u63Eff;
                     if (g3Count.lte(0)) u63Eff = new Decimal(1);
                     else if (g3Count.lte("1e10")) u63Eff = g3Count.pow(2).max(1);
@@ -1015,54 +1039,61 @@ addLayer("inf", {
                 }
             } else if (i === 1) {
                 if (player.inf.upgrades.includes(25)) eff = eff.mul(3);
-                if (player.inf.upgrades.includes(33)) eff = eff.mul(new Decimal(1.2).mul(player.inf.points.add(10).log10()));
-                if (player.inf.upgrades.includes(34)) eff = eff.mul(new Decimal(1).add(player.inf.infinity.pow(0.5)));
+                if (player.inf.upgrades.includes(33)) eff = eff.mul(new Decimal(1.2).mul(sanitizeDec(player.inf.points, 0).add(10).log10()));
+                if (player.inf.upgrades.includes(34)) eff = eff.mul(new Decimal(1).add(sanitizeDec(player.inf.infinity, 0).pow(0.5)));
                 if (player.inf.upgrades.includes(42)) {
                     let challCount = getChallengesCompleted();
                     eff = eff.mul(Decimal.pow(22.5, 0.1 + challCount / 10));
                 }
             } else if (i === 2) {
                 if (player.inf.upgrades.includes(51)) {
-                    let inf = player.inf.infinity || new Decimal(0);
+                    let inf = sanitizeDec(player.inf.infinity, 0);
                     eff = eff.mul(new Decimal(1.05).mul(inf.add(1).log10()));
                 }
                 if (player.inf.upgrades.includes(62)) {
-                    let g2Count = player.inf.generators[12] || new Decimal(0);
+                    let g2Count = sanitizeDec(player.inf.generators[12], 0);
                     eff = eff.mul(g2Count.max(1));
                 }
             } else if (i === 3) {
                 // u81：已购买的 g3 加成 g4，公式 1.1 * (g3 + 1)
                 if (player.inf.upgrades.includes(81)) {
-                    let g3Count = player.inf.generators[13] || new Decimal(0);
+                    let g3Count = sanitizeDec(player.inf.generators[13], 0);
                     eff = eff.mul(new Decimal(1.1).mul(g3Count.add(1)));
                 }
             }
             // u11 扩展：根据星尘购买项 41 的等级，生效至 g(1+等级)
             if (player.inf.upgrades.includes(11) && new Decimal(i).lte(getStardustBuyableLvl(41))) {
-                eff = eff.mul(player.inf.infinity.max(1));
+                eff = eff.mul(sanitizeDec(player.inf.infinity, 0).max(1));
             }
             if (typeof hasAchievement === 'function' && hasAchievement('ach', 76)) eff = eff.mul(2);
             if (ach82Mult.gt(1)) eff = eff.mul(ach82Mult);
             if (inChallenge('inf', 31)) eff = eff.mul(1.2);
             if (hasChallenge('inf', 23)) eff = eff.mul(2);
-            let gain = eff.mul(diff);
-if (gain.lte(0)) continue;
-let sdEff = getStardustEffect();
-gain = gain.mul(sdEff);
-if (i === 0) {
-    player.inf.gp = (player.inf.gp || new Decimal(0)).add(gain);
-} else {
-    let prevBid = genIds[i - 1];
-    player.inf.gens[prevBid] = (player.inf.gens[prevBid] || new Decimal(0)).add(gain);
-}
+            // 🛡️ eff 兜底
+            eff = sanitizeDec(eff, 0);
+            let gain = sanitizeDec(eff.mul(diff), 0);
+            if (gain.lte(0)) continue;
+            let sdEff = getStardustEffect();
+            gain = sanitizeDec(gain.mul(sdEff), 0);
+            if (i === 0) {
+                // 🛡️ gp 累加前兜底
+                player.inf.gp = sanitizeDec(player.inf.gp, 0).add(gain);
+            } else {
+                let prevBid = genIds[i - 1];
+                // 🛡️ gens 累加前兜底
+                player.inf.gens[prevBid] = sanitizeDec(player.inf.gens[prevBid], 0).add(gain);
+            }
         }
 
         // u65：每秒自动获取重置时可获取的无限的 (1% + lvl52%)
         if (player.inf.upgrades.includes(65)) {
             let lvl52 = getStardustBuyableLvl(52);
             let rate = new Decimal(0.01).add(new Decimal(0.01).mul(lvl52));
-            let passive = getInfinityGain().mul(rate).mul(diff);
-            if (passive.gt(0)) player.inf.infinity = player.inf.infinity.add(passive);
+            let passive = sanitizeDec(getInfinityGain().mul(rate).mul(diff), 0);
+            if (passive.gt(0)) {
+                // 🛡️ infinity 累加前兜底
+                player.inf.infinity = sanitizeDec(player.inf.infinity, 0).add(passive);
+            }
         }
     },
     upgrades: {
@@ -1601,7 +1632,7 @@ if (i === 0) {
                     ["display-text", function() {
                         ensureInfinityData();
                         let ge = getEffectiveGE();
-                        let gp = player.inf.gp || new Decimal(0);
+                        let gp = sanitizeDec(player.inf.gp, 0);
                         let gpMult = getGPMult(gp, ge);
                         return `<div style="font-size:20px;color:#fefefe;margin-bottom:15px;">
                                     你拥有 <span style="color:#00ff00;">${format(gp)}</span><sup><span style="color:#00ffff;">${format(ge)}</span></sup> 生成器能量<br>
@@ -1620,8 +1651,8 @@ if (i === 0) {
                 content: [
                     ["display-text", function() {
                         ensureInfinityData();
-                        let stars = player.inf.stars || new Decimal(0);
-                        let stardust = player.inf.stardust || new Decimal(0);
+                        let stars = sanitizeDec(player.inf.stars, 0);
+                        let stardust = sanitizeDec(player.inf.stardust, 0);
                         let sdGain = getStardustGain();
                         let sdEff = getStardustEffect();
                         let base = getStarBase();

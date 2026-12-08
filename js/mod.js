@@ -1,3 +1,26 @@
+window.onerror = function(msg, url, line, col, err) {	document.body.innerHTML = '<div style="color:red;background:black;padding:20px;font-size:18px;">' +
+		'<b>出错了：</b><br>' + msg +
+		'<br><br>行号：' + line + ':' + col +
+		'<br><br>文件：' + (url || '') +
+		'</div>'
+	return false
+}
+// ===== Decimal 兼容补丁（break_infinity.js 没有 isNaN / isFinite） =====
+if (typeof Decimal !== 'undefined') {
+    if (!Decimal.prototype.isNaN) {
+        Decimal.prototype.isNaN = function() {
+            try { return this.toString() === "NaN"; } catch (e) { return true; }
+        };
+    }
+    if (!Decimal.prototype.isFinite) {
+        Decimal.prototype.isFinite = function() {
+            try {
+                let s = this.toString();
+                return s !== "NaN" && s !== "Infinity" && s !== "-Infinity";
+            } catch (e) { return false; }
+        };
+    }
+}
 let modInfo = {
 	name: "乘数增量页",
 	nameI18N: "TFITa",
@@ -34,8 +57,9 @@ function changelog(){
 		<br><br><br><h1>更新日志:</h1><br>(存在<span style='color: red'>剧透警告</span>)<br><br>
 		<span style="font-size: 22px;">
 		<h2>交流群：317351448</h2><br>
-		<h3>v1.003.1 直到永恒之前-patch1
-		26/12/05</h3><br>
+		<h3>v1.003.2 直到永恒之前-patch2
+		26/12/08</h3><br>
+		- 修复了2个bug（Ach55和IC5）
 		- 该项目已于12/05投到github上 欢迎来我的交流群讨论!<br>
 		- 新增小游戏层级（e60ip解锁）<br>
 		- 更新无限升级（全部？）<br>
@@ -72,6 +96,13 @@ var doNotCallTheseFunctionsEveryTick = ["blowUpEverything"]
 function getStartPoints(){ return new Decimal(modInfo.initialStartPoints) }
 function canGenPoints(){ return true }
 
+// ===== 通用数值安全函数（全局自愈） =====
+function sanitizeDec(d, fallback) {
+    if (!(d instanceof Decimal)) return new Decimal(fallback);
+    if (d.isNaN() || !d.isFinite()) return new Decimal(fallback);
+    return d;
+}
+
 function getChallengesCompleted() {
     let count = 0;
     if (player.inf && player.inf.challenges) {
@@ -93,43 +124,47 @@ function getAchievementsCompleted() {
 
 function getStardustBuyableLvl(id) {
     if (!player.inf || !player.inf.buyables) return new Decimal(0);
-    return new Decimal(player.inf.buyables[id] || 0);
+    return sanitizeDec(player.inf.buyables[id], 0);
 }
 
 function getStarBase() {
-    return new Decimal(2.75).add(new Decimal(0.275).mul(getStardustBuyableLvl(32)));
+    let v = new Decimal(2.75).add(new Decimal(0.275).mul(getStardustBuyableLvl(32)));
+    return sanitizeDec(v, 2.75);
 }
 
 function getStarExponent() {
-    return new Decimal(0.4).add(new Decimal(0.05).mul(getStardustBuyableLvl(33)));
+    let v = new Decimal(0.4).add(new Decimal(0.05).mul(getStardustBuyableLvl(33)));
+    return sanitizeDec(v, 0.4);
 }
 
 function getStardustGain() {
     if (!player.inf) return new Decimal(0);
-    let stars = player.inf.stars || new Decimal(0);
+    let stars = sanitizeDec(player.inf.stars, 0);
+    if (stars.lte(0)) return new Decimal(0);
     let base = getStarBase();
     let gain = new Decimal(0.25).mul(base.pow(stars));
     // 成就55（id 86）：无限次数加成星尘，公式 lg(inf + 1)
     if (typeof hasAchievement === 'function' && hasAchievement('ach', 86)) {
-        let inf = player.inf.infinity || new Decimal(0);
+        let inf = sanitizeDec(player.inf.infinity, 0);
         gain = gain.mul(inf.add(1).log10());
     }
-    return gain;
+    return sanitizeDec(gain, 0);
 }
 
 function getStardustEffect() {
     if (!player.inf) return new Decimal(1);
-    let sd = player.inf.stardust || new Decimal(0);
+    let sd = sanitizeDec(player.inf.stardust, 0);
     if (sd.lte(0)) return new Decimal(1);
     let exp = getStarExponent();
     let eff = sd.pow(exp);
     if (eff.lt(1)) eff = new Decimal(1);
-    return eff;
+    return sanitizeDec(eff, 1);
 }
 
 // n 为已拥有的星星数，返回购买下一颗的价格
 function getStarPrice(n) {
     let nDec = new Decimal(n);
+    if (nDec.isNaN() || !nDec.isFinite() || nDec.lt(0)) nDec = new Decimal(0);
     let starIndex = nDec.add(1);
     if (starIndex.lte(19)) {
         return new Decimal(10).pow(new Decimal(33).add(new Decimal(3).mul(starIndex.sub(1))));
@@ -176,6 +211,7 @@ var buyableConfig = {
 function getBuyablePrice(key, lvl){
     let cfg = buyableConfig[key];
     let x = new Decimal(lvl || 0);
+    if (x.isNaN() || !x.isFinite() || x.lt(0)) x = new Decimal(0);
     let baseMult = cfg.mult;
     if (key === "red" && typeof hasAchievement === 'function' && hasAchievement('ach', 37)) {
         baseMult = baseMult.sub(0.03);
@@ -190,8 +226,7 @@ function getBuyablePrice(key, lvl){
 function _getBuyLvl(id){
     if (!player.p) return new Decimal(0);
     if (!player.p.buyables) player.p.buyables = {};
-    if (player.p.buyables[id] === undefined) player.p.buyables[id] = new Decimal(0);
-    return new Decimal(player.p.buyables[id]);
+    return sanitizeDec(player.p.buyables[id], 0);
 }
 function _setBuyLvl(id, v){
     if (!player.p) return;
@@ -203,26 +238,27 @@ function getGPMult(gp, ge) {
     let val = gp.pow(ge);
     if (val.lt(1)) return new Decimal(1);
     if (val.gt("1e1000")) {
-        return new Decimal(10).pow(new Decimal(1000).mul(val.log10().log10()));
+        let res = new Decimal(10).pow(new Decimal(1000).mul(val.log10().log10()));
+        return sanitizeDec(res, 1);
     }
-    return val;
+    return sanitizeDec(val, 1);
 }
 
 // 计算有效生成器指数（含 u35、u82、u85）
 function getEffectiveGE() {
     ensureInfinityData();
-    let gp = player.inf.gp || new Decimal(0);
-    let ge = player.inf.ge || new Decimal(0.666);
+    let gp = sanitizeDec(player.inf.gp, 0);
+    let ge = sanitizeDec(player.inf.ge, 0.666);
     let upgs = player.inf.upgrades || [];
     if (upgs.includes(35)) ge = ge.add(0.08);
     if (upgs.includes(82)) ge = ge.add(0.15);
     if (upgs.includes(85)) {
-    let gpSafe = gp.max(1);
-    let bonus = gpSafe.log10().add(1).log10().add(1).div(50).mul(1.8);
-    if (bonus.gt(16.38)) bonus = new Decimal(16.38);
-    ge = ge.add(bonus);
-}
-    return ge;
+        let gpSafe = gp.max(1);
+        let bonus = gpSafe.log10().add(1).log10().add(1).div(50).mul(1.8);
+        if (bonus.gt(16.38)) bonus = new Decimal(16.38);
+        ge = ge.add(bonus);
+    }
+    return sanitizeDec(ge, 0.666);
 }
 
 function getMultiplierGain(key){
@@ -267,7 +303,7 @@ function getMultiplierGain(key){
     // u83：所有颜色工厂效率 ×4
     if (upgs.includes(83)) gain = gain.mul(4);
 
-    let gp = player.inf.gp || new Decimal(0);
+    let gp = sanitizeDec(player.inf.gp, 0);
     let ge = getEffectiveGE();
     let gpMult = getGPMult(gp, ge);
     gain = gain.mul(gpMult);
@@ -280,7 +316,7 @@ function getMultiplierGain(key){
         gain = gain.mul(2);
     }
 
-    return gain;
+    return sanitizeDec(gain, 0);
 }
 
 function multiplierProduction(diff){
@@ -290,27 +326,28 @@ function multiplierProduction(diff){
         if (gain.lte(0)) continue;
         let eff = gain.mul(diff);
         let cur = new Decimal(player.p[k] === undefined ? 1 : player.p[k]);
-        if (cur.lt(1)) cur = new Decimal(1);
+        if (cur.lt(1) || cur.isNaN() || !cur.isFinite()) cur = new Decimal(1);
         player.p[k] = cur.add(eff);
     }
 }
 
 function ensureMultiplierData(){
-    if(!player.p) return
+    if(!player.p) player.p = {};
     for (let k of multiplierOrder){
-        if(player.p[k] === undefined) player.p[k] = new Decimal(1)
+        player.p[k] = sanitizeDec(player.p[k], 1);
+        if (player.p[k].lt(1)) player.p[k] = new Decimal(1);
     }
-    if (!player.p.buyables) player.p.buyables = {}
+    if (!player.p.buyables) player.p.buyables = {};
     for (let k of multiplierOrder){
-        let id = buyableConfig[k].id
-        if (player.p.buyables[id] === undefined) player.p.buyables[id] = new Decimal(0)
+        let id = buyableConfig[k].id;
+        player.p.buyables[id] = sanitizeDec(player.p.buyables[id], 0);
     }
 }
 
 function getLayerMultiplier(key){
     if(!player.p || player.p[key] === undefined) return new Decimal(1)
     let v = new Decimal(player.p[key])
-    if(v.lt(1)) v = new Decimal(1)
+    if(v.lt(1) || v.isNaN() || !v.isFinite()) v = new Decimal(1)
     return v
 }
 
@@ -319,22 +356,23 @@ function getLayerMultiplier(key){
 function ensurePrestigeData(){
     if(!player.pt) player.pt = {};
     if(player.pt.unlocked === undefined) player.pt.unlocked = true;
-    if(player.pt.points === undefined) player.pt.points = new Decimal(0);
-    if(player.pt.pm === undefined) player.pt.pm = new Decimal(1);
-    if(player.pt.pe === undefined) player.pt.pe = new Decimal(0);
-    if(player.pt.lastScore === undefined) player.pt.lastScore = new Decimal(0);
+    player.pt.points = sanitizeDec(player.pt.points, 0);
+    player.pt.pm = sanitizeDec(player.pt.pm, 1);
+    if (player.pt.pm.lt(1)) player.pt.pm = new Decimal(1);
+    player.pt.pe = sanitizeDec(player.pt.pe, 0);
+    player.pt.lastScore = sanitizeDec(player.pt.lastScore, 0);
 }
 
 function getPrestigeMult(){
     if(!player.pt || player.pt.pm === undefined) return new Decimal(1);
-    let v = new Decimal(player.pt.pm);
+    let v = sanitizeDec(player.pt.pm, 1);
     if(v.lt(1)) v = new Decimal(1);
     return v;
 }
 
 function getGeneralExponent() {
     if (!player.pt || player.pt.pe === undefined) return new Decimal(1);
-    let peVal = new Decimal(player.pt.pe);
+    let peVal = sanitizeDec(player.pt.pe, 0);
     if (inChallenge('inf', 31)) peVal = peVal.div(2);
     let base = new Decimal(1).add(peVal);
     if (typeof hasAchievement === 'function' && hasAchievement('ach', 35)) base = base.add(0.01);
@@ -351,24 +389,24 @@ function getGeneralExponent() {
     if (player.inf.upgrades && player.inf.upgrades.includes(64)) {
         base = base.mul(1.1);
     }
-// u73：通用指数整体再次 ×1.1
-if (player.inf.upgrades && player.inf.upgrades.includes(73)) {
-    base = base.mul(1.1);
-}
-// 成就53（id 84）：生成器指数加成通用指数
-if (typeof hasAchievement === 'function' && hasAchievement('ach', 84)) {
-    let ge = getEffectiveGE();
-    if (ge.gt(1)) {
-        let mult;
-        if (ge.lte(2)) {
-            mult = ge;
-        } else {
-            mult = ge.sub(1).log10().add(1).log10().add(2);
-        }
-        base = base.mul(mult);
+    // u73：通用指数整体再次 ×1.1
+    if (player.inf.upgrades && player.inf.upgrades.includes(73)) {
+        base = base.mul(1.1);
     }
-}
-return base;
+    // 成就53（id 84）：生成器指数加成通用指数
+    if (typeof hasAchievement === 'function' && hasAchievement('ach', 84)) {
+        let ge = getEffectiveGE();
+        if (ge.gt(1)) {
+            let mult;
+            if (ge.lte(2)) {
+                mult = ge;
+            } else {
+                mult = ge.sub(1).log10().add(1).log10().add(2);
+            }
+            base = base.mul(mult);
+        }
+    }
+    return sanitizeDec(base, 1);
 }
 
 var PRESTIGE_THRESHOLD = new Decimal(1e10);
@@ -392,7 +430,7 @@ function getPrestigeGain(){
     } else {
         pe = peRaw;
     }
-    if(pe.lt(0)) pe = new Decimal(0);
+    if(pe.lt(0) || pe.isNaN() || !pe.isFinite()) pe = new Decimal(0);
     
     ensureInfinityData();
     let basePM = new Decimal(2.56);
@@ -412,7 +450,7 @@ function getPrestigeGain(){
         let newExp = ach34Factor.mul(ach46Factor).mul(lgs.log10().pow(2));
         // u71：无限加成 pm 软上限后的指数，公式 lg(无限 + 10)
         if (player.inf.upgrades && player.inf.upgrades.includes(71)) {
-            let inf = player.inf.infinity || new Decimal(0);
+            let inf = sanitizeDec(player.inf.infinity, 0);
             newExp = newExp.mul(inf.add(10).log10());
         }
         pm = new Decimal("1e100").mul(basePM.pow(newExp));
@@ -421,7 +459,7 @@ function getPrestigeGain(){
         pm = basePM.pow(exp);
     }
     
-    if(pm.lt(1)) pm = new Decimal(1);
+    if(pm.lt(1) || pm.isNaN() || !pm.isFinite()) pm = new Decimal(1);
 
     // u72：pe 二次增益（pm 软上限之后生效，对 pm 再做指数提升）
     if (player.inf.upgrades && player.inf.upgrades.includes(72)) {
@@ -440,7 +478,7 @@ function getPrestigeGain(){
     if (inChallenge('inf', 31)) pm = pm.div(2);
     if (hasChallenge('inf', 31)) pm = pm.mul(1.2);
     
-    return { pm: pm, pe: pe };
+    return { pm: sanitizeDec(pm, 1), pe: sanitizeDec(pe, 0) };
 }
 
 function canPrestige(){
@@ -473,17 +511,17 @@ function doPrestigeReset(){
 
 function ensureAscensionData(){
     if(!player.prm) player.prm = {};
-    if(player.prm.points === undefined) player.prm.points = new Decimal(0);
+    player.prm.points = sanitizeDec(player.prm.points, 0);
     if(player.prm.ascended === undefined) player.prm.ascended = false;
     if(!player.prm.buyables) player.prm.buyables = {};
     for (let i = 1; i <= 4; i++){
-        if(player.prm.buyables[i] === undefined) player.prm.buyables[i] = new Decimal(0);
+        player.prm.buyables[i] = sanitizeDec(player.prm.buyables[i], 0);
     }
 }
 
 function getPrmLvl(id){
     ensureAscensionData();
-    return new Decimal(player.prm.buyables[id] || 0);
+    return sanitizeDec(player.prm.buyables[id], 0);
 }
 
 function getPrmEffectiveLvl(id){
@@ -492,7 +530,7 @@ function getPrmEffectiveLvl(id){
     return lvl;
 }
 
-function getPrm4Effect(){
+function getPrm4Effect() {
     if (inChallenge('inf', 11)) return new Decimal(1);
     let lvl = getPrmEffectiveLvl(4);
     let exp = (typeof hasAchievement === 'function' && hasAchievement('ach', 33)) ? 0.52 : 0.48;
@@ -504,32 +542,40 @@ function getPrm4Effect(){
     if (inChallenge('inf', 31)) res = res.div(2);
     if (hasChallenge('inf', 31)) res = res.mul(1.2);
     if (inChallenge('inf', 22)) {
-        let inner = Math.max(10, res.toNumber());
-        res = new Decimal(1 + Math.pow(Math.log10(Math.log10(inner)) + 1, 0.2));
+        if (!(res instanceof Decimal) || res.isNaN() || !res.isFinite() || res.lt(10)) res = new Decimal(10);
+        if (res.gt("1e308")) res = new Decimal("1e308");
+        let compressed = res.log10().log10().add(1);
+        if (compressed.lt(0)) compressed = new Decimal(0);
+        res = new Decimal(1).add(compressed.pow(0.2));
     }
     if (hasChallenge('inf', 22)) res = res.mul(1.1);
     if (player.inf.upgrades && player.inf.upgrades.includes(44)) {
         let challCount = getChallengesCompleted();
         res = res.mul(Decimal.pow(5, 0.1 + challCount / 10));
     }
+    if (!(res instanceof Decimal) || res.isNaN() || !res.isFinite()) res = new Decimal(1);
     return res;
 }
 
-function getPrm1Effect(){
+function getPrm1Effect() {
     let lvl = getPrmEffectiveLvl(1);
     let res = lvl.pow(1.5).add(1).mul(getPrm4Effect());
     if (inChallenge('inf', 21)) res = res.pow(0.4);
     if (inChallenge('inf', 31)) res = res.div(2);
     if (hasChallenge('inf', 31)) res = res.mul(1.2);
     if (inChallenge('inf', 22)) {
-        let inner = Math.max(10, res.toNumber());
-        res = new Decimal(1 + Math.pow(Math.log10(Math.log10(inner)) + 1, 0.2));
+        if (!(res instanceof Decimal) || res.isNaN() || !res.isFinite() || res.lt(10)) res = new Decimal(10);
+        if (res.gt("1e308")) res = new Decimal("1e308");
+        let compressed = res.log10().log10().add(1);
+        if (compressed.lt(0)) compressed = new Decimal(0);
+        res = new Decimal(1).add(compressed.pow(0.2));
     }
     if (hasChallenge('inf', 22)) res = res.mul(1.1);
+    if (!(res instanceof Decimal) || res.isNaN() || !res.isFinite()) res = new Decimal(1);
     return res;
 }
 
-function getPrm2Effect(){
+function getPrm2Effect() {
     if (inChallenge('inf', 11)) return new Decimal(1);
     let lvl = getPrmEffectiveLvl(2);
     let exp = 0.5;
@@ -539,17 +585,20 @@ function getPrm2Effect(){
     if (inChallenge('inf', 31)) res = res.div(2);
     if (hasChallenge('inf', 31)) res = res.mul(1.2);
     if (inChallenge('inf', 22)) {
-        let inner = Math.max(10, res.toNumber());
-        res = new Decimal(1 + Math.pow(Math.log10(Math.log10(inner)) + 1, 0.2));
+        if (!(res instanceof Decimal) || res.isNaN() || !res.isFinite() || res.lt(10)) res = new Decimal(10);
+        if (res.gt("1e308")) res = new Decimal("1e308");
+        let compressed = res.log10().log10().add(1);
+        if (compressed.lt(0)) compressed = new Decimal(0);
+        res = new Decimal(1).add(compressed.pow(0.2));
     }
     if (hasChallenge('inf', 22)) res = res.mul(1.1);
+    if (!(res instanceof Decimal) || res.isNaN() || !res.isFinite()) res = new Decimal(1);
     return res;
 }
 
-function getPrm3Effect(){
+function getPrm3Effect() {
     let lvl = getPrmEffectiveLvl(3);
     let base = (typeof hasAchievement === 'function' && hasAchievement('ach', 34)) ? new Decimal(1.25) : new Decimal(1.2);
-    // u61：晋升3效果基础 +0.2
     if (player.inf && player.inf.upgrades && player.inf.upgrades.includes(61)) {
         base = base.add(0.2);
     }
@@ -563,14 +612,14 @@ function getPrm3Effect(){
         }
         base = base.add(new Decimal(count).mul(0.01));
     }
-    // u84：生成器倍率加成晋升3基础（立方根，乘数最小为 1）
     if (player.inf && player.inf.upgrades && player.inf.upgrades.includes(84)) {
-        let gp = player.inf.gp || new Decimal(0);
+        let gp = sanitizeDec(player.inf.gp, 0);
         let ge = getEffectiveGE();
         let gpMult = getGPMult(gp, ge);
         let u84mult = new Decimal(1);
-        if (gpMult.gt(0)) {
-            u84mult = gpMult.log10().add(1).log10().add(1).pow(1/3);
+        if (gpMult.gt(0) && gpMult.isFinite()) {
+            u84mult = gpMult.log10().add(1).log10().add(1).pow(1 / 3);
+            if (u84mult.isNaN() || !u84mult.isFinite()) u84mult = new Decimal(1);
         }
         base = base.mul(u84mult.max(1));
     }
@@ -579,10 +628,14 @@ function getPrm3Effect(){
     if (inChallenge('inf', 31)) res = res.div(2);
     if (hasChallenge('inf', 31)) res = res.mul(1.2);
     if (inChallenge('inf', 22)) {
-        let inner = Math.max(10, res.toNumber());
-        res = new Decimal(1 + Math.pow(Math.log10(Math.log10(inner)) + 1, 0.2));
+        if (!(res instanceof Decimal) || res.isNaN() || !res.isFinite() || res.lt(10)) res = new Decimal(10);
+        if (res.gt("1e308")) res = new Decimal("1e308");
+        let compressed = res.log10().log10().add(1);
+        if (compressed.lt(0)) compressed = new Decimal(0);
+        res = new Decimal(1).add(compressed.pow(0.2));
     }
     if (hasChallenge('inf', 22)) res = res.mul(1.1);
+    if (!(res instanceof Decimal) || res.isNaN() || !res.isFinite()) res = new Decimal(1);
     return res;
 }
 
@@ -626,7 +679,7 @@ function getAscensionExpGain(){
             res = res.pow(u74exp);
         }
     }
-    return res;
+    return sanitizeDec(res, 0);
 }
 
 function canAscend(){
@@ -666,26 +719,26 @@ function isAscensionUnlocked(){
 
 function ensureInfinityData() {
     if (!player.inf) player.inf = {};
-    if (player.inf.points === undefined) player.inf.points = new Decimal(0);
-    if (player.inf.infinity === undefined) player.inf.infinity = new Decimal(0);
-    if (player.inf.gp === undefined) player.inf.gp = new Decimal(0);
-    if (player.inf.ge === undefined) player.inf.ge = new Decimal(0.666);
-    if (player.inf.stars === undefined) player.inf.stars = new Decimal(0);
-    if (player.inf.stardust === undefined) player.inf.stardust = new Decimal(0);
-    if (!player.inf.upgrades) player.inf.upgrades = [];
+    player.inf.points = sanitizeDec(player.inf.points, 0);
+    player.inf.infinity = sanitizeDec(player.inf.infinity, 0);
+    player.inf.gp = sanitizeDec(player.inf.gp, 0);
+    player.inf.ge = sanitizeDec(player.inf.ge, 0.666);
+    player.inf.stars = sanitizeDec(player.inf.stars, 0);
+    player.inf.stardust = sanitizeDec(player.inf.stardust, 0);
+    if (!Array.isArray(player.inf.upgrades)) player.inf.upgrades = [];
     if (player.inf.challenge_broken === undefined) player.inf.challenge_broken = false;
     if (player.inf.lastActiveChallenge === undefined) player.inf.lastActiveChallenge = null;
-    if (player.inf.lastIPGain === undefined) player.inf.lastIPGain = new Decimal(0);
+    player.inf.lastIPGain = sanitizeDec(player.inf.lastIPGain, 0);
     if (!player.inf.generators) player.inf.generators = {};
     if (!player.inf.gens) player.inf.gens = {};
     if (!player.inf.buyables) player.inf.buyables = {};
     for (let i = 1; i <= 10; i++) {
         let id = [11, 12, 13, 14, 15, 21, 22, 23, 24, 25][i-1];
-        if (player.inf.generators[id] === undefined) player.inf.generators[id] = new Decimal(0);
-        if (player.inf.gens[id] === undefined) player.inf.gens[id] = new Decimal(0);
+        player.inf.generators[id] = sanitizeDec(player.inf.generators[id], 0);
+        player.inf.gens[id] = sanitizeDec(player.inf.gens[id], 0);
     }
     for (let id of [31, 32, 33, 41, 42, 51, 52]) {
-        if (player.inf.buyables[id] === undefined) player.inf.buyables[id] = new Decimal(0);
+        player.inf.buyables[id] = sanitizeDec(player.inf.buyables[id], 0);
     }
 }
 
@@ -734,7 +787,7 @@ function getInfinityIP(pts) {
             ipGain = ipGain.mul(Decimal.pow(3, 0.1 + challCount / 10));
         }
         if (upgs.includes(43)) {
-            let inf = player.inf.infinity || new Decimal(0);
+            let inf = sanitizeDec(player.inf.infinity, 0);
             ipGain = ipGain.mul(new Decimal(1).add(inf.pow(0.1)));
         }
         if (upgs.includes(52)) {
@@ -747,7 +800,7 @@ function getInfinityIP(pts) {
     if (typeof hasAchievement === 'function' && hasAchievement('ach', 81)) ipGain = ipGain.mul(1.5);
     // IP 硬上限 1.8e308
     if (ipGain.gt("1.8e308")) ipGain = new Decimal("1.8e308");
-    return ipGain;
+    return sanitizeDec(ipGain, 0);
 }
 
 function getInfinityGain() {
@@ -757,28 +810,28 @@ function getInfinityGain() {
     if (typeof hasAchievement === 'function' && hasAchievement('ach', 66)) infGain = infGain.mul(1.5);
     if (typeof hasAchievement === 'function' && hasAchievement('ach', 74)) infGain = infGain.mul(1.1);
     if (player.inf.upgrades && player.inf.upgrades.includes(53)) {
-    let pts = player.points;
-    if (pts.gt(10)) {
-        let lgs = pts.log10();
-        if (lgs.gt(1)) {
-            let lgLg = lgs.log10();
-            if (lgLg.gt(0)) {
-                infGain = infGain.mul(lgLg.pow(0.9));
+        let pts = player.points;
+        if (pts.gt(10)) {
+            let lgs = pts.log10();
+            if (lgs.gt(1)) {
+                let lgLg = lgs.log10();
+                if (lgLg.gt(0)) {
+                    infGain = infGain.mul(lgLg.pow(0.9));
+                }
             }
         }
     }
-};
-// u92：无限获取 ×5
-if (player.inf.upgrades && player.inf.upgrades.includes(92)) infGain = infGain.mul(5);
-// u93：无限获取 ×10
-if (player.inf.upgrades && player.inf.upgrades.includes(93)) infGain = infGain.mul(10);
+    // u92：无限获取 ×5
+    if (player.inf.upgrades && player.inf.upgrades.includes(92)) infGain = infGain.mul(5);
+    // u93：无限获取 ×10
+    if (player.inf.upgrades && player.inf.upgrades.includes(93)) infGain = infGain.mul(10);
     if (typeof hasAchievement === 'function' && hasAchievement('ach', 76)) infGain = infGain.mul(2);
     // 星尘购买项42：无限获取 ×(1 + 等级)
     let lvl42 = getStardustBuyableLvl(42);
     if (lvl42.gt(0)) infGain = infGain.mul(new Decimal(1).add(lvl42));
     // 成就 #54（id 85）：无限获取 ×1.5
     if (typeof hasAchievement === 'function' && hasAchievement('ach', 85)) infGain = infGain.mul(1.5);
-    return infGain;
+    return sanitizeDec(infGain, 0);
 }
 
 function doInfinityReset() {
@@ -812,7 +865,7 @@ function getScoreGain(){
         baseGain = baseGain.mul(upgBase.pow(player.inf.upgrades.length));
         
         if (player.inf.upgrades.includes(11)) {
-            let inf = player.inf.infinity || new Decimal(1);
+            let inf = sanitizeDec(player.inf.infinity, 1);
             if (inf.lt(1)) inf = new Decimal(1);
             baseGain = baseGain.mul(inf);
         }
@@ -910,6 +963,10 @@ function getMultiplierList() {
 }
 
 function getPointGen() {
+    // 主点数 NaN 兜底（关键：防止 NaN 累积污染）
+    if (!(player.points instanceof Decimal) || player.points.isNaN() || !player.points.isFinite()) {
+        player.points = new Decimal(0);
+    }
 	if(!canGenPoints()) return new Decimal(0)
     ensureMultiplierData()
     ensurePrestigeData()
@@ -919,6 +976,7 @@ function getPointGen() {
     if (!player.inf || !player.inf.challenge_broken) {
         if (player.points && player.points.gte(MAX_POINTS)) return new Decimal(0);
     }
+    if (!(gain instanceof Decimal) || gain.isNaN() || !gain.isFinite()) return new Decimal(0);
     return gain;
 }
 
