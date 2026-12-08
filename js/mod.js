@@ -50,7 +50,7 @@ var colors = {
 
 function hiddenLeftTable(){ return false }
 
-let VERSION = { num: "1.003.1", name: "Literally nothing" }
+let VERSION = { num: "1.003.2", name: "Literally nothing" }
 
 function changelog(){
 	return i18n(`
