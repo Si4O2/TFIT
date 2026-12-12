@@ -27,7 +27,17 @@ addLayer("ach", {
     requirementDescription: "获得成就 54",
     effectDescription: "仰望星空 在宇宙中外还有无尽的奥秘 获得成就54后可使游戏速度+10x",
     done() { return hasAchievement('ach', 85) }
-}
+}, 
+                100: {
+                requirementDescription: "完成成就 28",
+                effectDescription: "离线时间存储上限变为 1 小时",
+                done() { return hasAchievement('ach', 47) }
+            },
+            101: {
+                requirementDescription: "完成成就 54",
+                effectDescription: "离线时间存储上限变为 2 小时",
+                done() { return hasAchievement('ach', 85) }
+            }
     },
     clickables: {
         11: {
@@ -147,13 +157,15 @@ addLayer("ach", {
         83: { name: "52.IP越来越大", tooltip: "达到 1e15 IP", done() { return player.inf && player.inf.points.gte("1e15") }, unlocked: () => true },
         84: { name: "53.这生成器太有力量了", tooltip: "生成器指数达到 1<br><br>奖励：生成器指数在大于 1 时加成通用指数", done() { return getEffectiveGE().gte(1) }, unlocked: () => true },
         85: { name: "54.仰望星空", tooltip: "解锁星星（购买 u91）<br><br>奖励：无限获取 ×1.5", done() { return hasUpgrade('inf', 91) }, unlocked: () => true },
-        86: { name: "55.漂亮的星尘", tooltip: "获得 1000 星尘<br><br>奖励：无限次数加成星尘", done() { return player.inf && player.inf.stardust.gte(1000); }, unlocked: () => true },
-        87: { name: "56.疯狂通胀", tooltip: "获得 1e63 IP", done() { return player.inf && player.inf.points.gte("1e63") }, unlocked: () => true },
-        91: { name: "57.又变快了", tooltip: "获得 1e93 IP", done() { return player.inf && player.inf.points.gte("1e93") }, unlocked: () => true },
-        92: { name: "58.星星成长", tooltip: "达到 16 颗星星", done() { return player.inf && player.inf.stars.gte(16) }, unlocked: () => true },
-        93: { name: "59.半程永恒", tooltip: "获得 1.34e154 IP", done() { return player.inf && player.inf.points.gte("1.34e154") }, unlocked: () => true },
-        94: { name: "60.永远...的...终点...？", tooltip: "达到 1.8e308 IP", done() { return player.inf && player.inf.points.gte("1.8e308") }, unlocked: () => true },
-    },
+                        86: { name: "55.漂亮的星尘", tooltip: "获得 1000 星尘<br><br>奖励：无限次数加成星尘", done() { return player.inf && player.inf.stardust.gte(1000); }, unlocked: () => true },
+            87: { name: "56.百指红圈", tooltip: "红色乘数达到 1e100<br><br>奖励：红色乘数工厂效率^1.02", done() { return getLayerMultiplier('red').gte("1e100"); }, unlocked: () => true },
+            91: { name: "57.还有？", tooltip: "购买无限升级 92<br><br>奖励：每个无限升级提供的分数增益由 ×10 提升至 ×1e10", done() { return hasUpgrade('inf', 92); }, unlocked: () => true },
+            92: { name: "58.星星越积越多", tooltip: "购买 5 颗星星<br><br>奖励：星尘获取自增", done() { return player.inf && player.inf.stars.gte(5); }, unlocked: () => true },
+            93: { name: "59.疯狂通胀", tooltip: "获得 1e63 IP", done() { return player.inf && player.inf.points.gte("1e63") }, unlocked: () => true },
+            94: { name: "60.全部觉醒", tooltip: "购买 g10<br><br>奖励：g10 效率提升 30%", done() { return player.inf && player.inf.generators[25].gte(1); }, unlocked: () => true },
+            95: { name: "61.星星成长", tooltip: "达到 16 颗星星", done() { return player.inf && player.inf.stars.gte(16) }, unlocked: () => true },
+            96: { name: "62.半程永恒", tooltip: "获得 1.34e154 IP", done() { return player.inf && player.inf.points.gte("1.34e154") }, unlocked: () => true },
+            97: { name: "63.永远...的...终点...？", tooltip: "达到 1.8e308 IP", done() { return player.inf && player.inf.points.gte("1.8e308") }, unlocked: () => true }, },
     tabFormat: [
         ["display-text", function() { return getPointsDisplay() }],
         ["microtabs", "main"]
@@ -844,18 +856,26 @@ _infBuyables[33] = {
 };
 
 _infBuyables[41] = {
-    title: "无限升级扩展",
-    cost(x) { return new Decimal(10).pow(new Decimal(6).add(new Decimal(6).mul(x))); },
-    display() {
-        ensureInfinityData();
-        let lvl = getStardustBuyableLvl(41);
-        let price = new Decimal(10).pow(new Decimal(6).add(new Decimal(6).mul(lvl)));
-        let maxStr = lvl.gte(9) ? '<div style="color:#f1c40f;">已达到上限</div>' : '';
-        return `<div>等级：${formatWhole(lvl)} / 9</div>
-            <div>u11 作用至 g${formatWhole(lvl.add(1))}</div>
+        title: "无限升级扩展",
+        cost(x) { return new Decimal(10).pow(new Decimal(6).add(new Decimal(6).mul(x))); },
+        display() {
+            ensureInfinityData();
+            let lvl = getStardustBuyableLvl(41);
+            let price = new Decimal(10).pow(new Decimal(6).add(new Decimal(6).mul(lvl)));
+            let maxStr = lvl.gte(9) ? '<div style="color:#f1c40f;">已达到上限</div>' : '';
+            
+            // 动态生成文本
+            let genDesc = "u11效果生效于g1";
+            if (lvl.gt(0)) {
+                genDesc += `-g${formatWhole(lvl.add(1))}`;
+            }
+            
+            return `<div>等级：${formatWhole(lvl)} / 9</div>
+            <div>${genDesc}</div>
             <div>价格：${format(price)} 星尘</div>
             ${maxStr}`;
-    },
+        },
+        // ...
     canAfford() {
         ensureInfinityData();
         let lvl = getStardustBuyableLvl(41);
@@ -1059,6 +1079,11 @@ addLayer("inf", {
                 if (player.inf.upgrades.includes(81)) {
                     let g3Count = sanitizeDec(player.inf.generators[13], 0);
                     eff = eff.mul(new Decimal(1.1).mul(g3Count.add(1)));
+                }
+            } else if (i === 9) {
+                // 成就60（id 94）：g10 效率提升 30%
+                if (typeof hasAchievement === 'function' && hasAchievement('ach', 94)) {
+                    eff = eff.mul(1.3);
                 }
             }
             // u11 扩展：根据星尘购买项 41 的等级，生效至 g(1+等级)
@@ -1540,18 +1565,20 @@ addLayer("inf", {
             currencyLayer: "inf", currencyInternalName: "points", currencyDisplayName: "无限点数",
             unlocked: () => hasUpgrade('inf', 85),
         },
-        92: {
-            title: "无限膨胀",
-            description: "无限获取 ×5",
+              92: {
+                title: "无限膨胀",
+                description: "无限获取 ×5<br>通用指数 ×1.05",
+                
             cost: new Decimal("1e40"),
             currencyLayer: "inf", currencyInternalName: "points", currencyDisplayName: "无限点数",
             unlocked: () => hasUpgrade('inf', 91) && player.inf.stars.gte(3),
             effect() { return new Decimal(5); },
             effectDisplay() { return `×${format(this.effect())}`; }
         },
-        93: {
-            title: "无限再膨胀",
-            description: "无限获取 ×10",
+      
+                    93: {
+                title: "无限再膨胀",
+                description: "无限获取 ×10<br>无限次数加成星尘获取",
             cost: new Decimal("1e50"),
             currencyLayer: "inf", currencyInternalName: "points", currencyDisplayName: "无限点数",
             unlocked: () => hasUpgrade('inf', 92) && player.inf.stars.gte(5),
@@ -1564,6 +1591,15 @@ addLayer("inf", {
             cost: new Decimal("1e60"),
             currencyLayer: "inf", currencyInternalName: "points", currencyDisplayName: "无限点数",
             unlocked: () => hasUpgrade('inf', 93) && player.inf.stars.gte(8),
+        },
+                95: {
+            title: "我保证是最后一个",
+            description: "永恒前最后的升级了<br>星尘获取 ×100",
+            cost: new Decimal("8.88e88"),
+            currencyLayer: "inf", currencyInternalName: "points", currencyDisplayName: "无限点数",
+            unlocked: () => hasUpgrade('inf', 94) && player.inf.stars.gte(16),
+            effect() { return new Decimal(100); },
+            effectDisplay() { return `×${format(this.effect())}`; }
         },
     },
     challenges: {
@@ -1685,48 +1721,6 @@ addLayer("inf", {
             return `<div style="font-size:20px;color:#fefefe;margin-bottom:10px;margin-top:5px;">你有 ${format(player.inf.infinity)} 无限</div>`;
         }],
         ["clickable", 11],
-        ["microtabs", "main"]
-    ]
-})
-addLayer("side", {
-    name: "sideLayer",
-    symbol() { return '↓ 支线 ↓' },
-    symbolI18N() { return '↓ Side ↓' },
-    small: true,
-    nodeStyle: { "font-size": "15px", "height": "30px" },
-    position: 0,
-    row: 1000,
-    startData() { return { unlocked: true, points: new Decimal(0) } },
-    color: "#fefefe",
-    type: "none",
-    tooltip() { return false },
-    layerShown() { return hasUpgrade('inf', 94); },
-    tabFormat: []
-})
-
-addLayer("minigame1", {
-    name: "小游戏1",
-    symbol: "小游戏1",
-    position: 1,
-    row: 1000,
-    color: "#55ddcc",
-    type: "none",
-    startData() { return { unlocked: true, points: new Decimal(0) } },
-    layerShown() { return hasUpgrade('inf', 94); },
-    microtabs: {
-        main: {
-            "主页": {
-                content: [
-                    ["display-text", function() {
-                        return `<div style="font-size:24px;color:#55ddcc;font-weight:bold;margin-bottom:10px;">小游戏1</div>
-                                <div style="color:#aaaaaa;">（内容待开发）</div>`;
-                    }]
-                ]
-            }
-        }
-    },
-    tabFormat: [
-        ["display-text", function() { return getPointsDisplay() }],
         ["microtabs", "main"]
     ]
 })

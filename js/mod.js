@@ -27,7 +27,7 @@ let modInfo = {
 	id: "Silite308_01",
 	author: "Silite308",
 	pointsName: "点数",
-	modFiles: ["layers.js", "tree.js"],
+	modFiles: ["layers.js", "minigame.js", "tree.js"],
 
 	internationalizationMod: false,
 	changedDefaultLanguage: true,
@@ -35,7 +35,16 @@ let modInfo = {
 	initialStartPoints: new Decimal (0),
 	offlineLimit: 0,
 }
-
+// 动态计算离线时间上限（单位：小时）
+Object.defineProperty(modInfo, 'offlineLimit', {
+    get: function() {
+        if (typeof hasAchievement === 'function') {
+            if (hasAchievement('ach', 85)) return 2; // 2小时
+            if (hasAchievement('ach', 47)) return 1; // 1小时
+        }
+        return 0;
+    }
+});
 // ===== 分数硬上限 =====
 var MAX_POINTS = new Decimal("1.8e308");
 
@@ -50,16 +59,22 @@ var colors = {
 
 function hiddenLeftTable(){ return false }
 
-let VERSION = { num: "1.003.2", name: "Literally nothing" }
+let VERSION = { num: "1.004", name: "Literally nothing" }
 
 function changelog(){
 	return i18n(`
 		<br><br><br><h1>更新日志:</h1><br>(存在<span style='color: red'>剧透警告</span>)<br><br>
 		<span style="font-size: 22px;">
-		<h2>交流群：317351448</h2><br>
+		<h2>交流群：317351448<br>欢迎进群讨论</h2><br>
+		<h3>v1.004 小游戏更新
+		26/12/12</h3><br>
+		- 开发了小游戏1的界面（部分）<br>
+		- 重做了一些无限升级<br>
+		- 制作16个小游戏层级成就和一些新的主线成就<br>
+		- 残局：63成就<br><br>
 		<h3>v1.003.2 直到永恒之前-patch2
 		26/12/08</h3><br>
-		- 修复了2个bug（Ach55和IC5）
+		- 修复了2个bug（关于Ach55和IC5）<br>
 		- 该项目已于12/05投到github上 欢迎来我的交流群讨论!<br>
 		- 新增小游戏层级（e60ip解锁）<br>
 		- 更新无限升级（全部？）<br>
@@ -144,9 +159,37 @@ function getStardustGain() {
     let base = getStarBase();
     let gain = new Decimal(0.25).mul(base.pow(stars));
     // 成就55（id 86）：无限次数加成星尘，公式 lg(inf + 1)
-    if (typeof hasAchievement === 'function' && hasAchievement('ach', 86)) {
+        if (typeof hasAchievement === 'function' && hasAchievement('ach', 86)) {
         let inf = sanitizeDec(player.inf.infinity, 0);
         gain = gain.mul(inf.add(1).log10());
+    }
+    // 成就58（id 92）：星尘获取自增，公式 ln(lg(星尘+10) + 2)
+    if (typeof hasAchievement === 'function' && hasAchievement('ach', 92)) {
+        let sd = sanitizeDec(player.inf.stardust, 0);
+        let inner = sd.add(10).log10().add(2);
+        let innerNum = inner.toNumber();
+        if (isFinite(innerNum) && innerNum > 0) {
+            let mult = new Decimal(Math.log(innerNum));
+            if (mult.gt(0) && !mult.isNaN() && mult.isFinite()) {
+                gain = gain.mul(mult);
+            }
+        }
+    }
+        // u93：无限次数加成星尘获取，公式 lg(inf + 10)
+    if (player.inf.upgrades && player.inf.upgrades.includes(93)) {
+        let inf = sanitizeDec(player.inf.infinity, 0);
+        let mult = inf.add(10).log10();
+        if (mult.gt(0) && !mult.isNaN() && mult.isFinite()) {
+            gain = gain.mul(mult);
+        }
+    }
+        // u95：星尘获取 ×100
+    if (player.inf.upgrades && player.inf.upgrades.includes(95)) {
+        gain = gain.mul(100);
+    }
+    // 小游戏成就31：星尘获取 ×5
+    if (typeof hasAchievement === 'function' && hasAchievement('minigame1', 31)) {
+        gain = gain.mul(5);
     }
     return sanitizeDec(gain, 0);
 }
@@ -295,7 +338,10 @@ function getMultiplierGain(key){
     if (key === "red" && typeof hasAchievement === 'function' && hasAchievement('ach', 51)) {
         gain = gain.mul(1.2);
     }
-
+// 成就56（id 87）：红色乘数工厂效率^1.02
+if (key === "red" && typeof hasAchievement === 'function' && hasAchievement('ach', 87)) {
+    if (gain.gt(0)) gain = gain.pow(1.02);
+}
     ensureInfinityData();
     let upgs = player.inf.upgrades || [];
     if (upgs.includes(13)) gain = gain.mul(1.1);
@@ -392,6 +438,10 @@ function getGeneralExponent() {
     // u73：通用指数整体再次 ×1.1
     if (player.inf.upgrades && player.inf.upgrades.includes(73)) {
         base = base.mul(1.1);
+    }
+        // u92：通用指数 ×1.05
+    if (player.inf.upgrades && player.inf.upgrades.includes(92)) {
+        base = base.mul(1.05);
     }
     // 成就53（id 84）：生成器指数加成通用指数
     if (typeof hasAchievement === 'function' && hasAchievement('ach', 84)) {
@@ -861,8 +911,18 @@ function getScoreGain(){
     ensureInfinityData();
     let baseGain = getScoreProduct().mul(getPrm3Effect()).pow(getGeneralExponent());
     if (player.inf.upgrades) {
-        let upgBase = (typeof hasAchievement === 'function' && hasAchievement('ach', 65)) ? new Decimal(10) : new Decimal(2);
-        baseGain = baseGain.mul(upgBase.pow(player.inf.upgrades.length));
+    let upgBase;
+    if (typeof hasAchievement === 'function' && hasAchievement('ach', 65)) {
+        // 成就57（id 91）：×10 提升至 ×1e10
+        if (typeof hasAchievement === 'function' && hasAchievement('ach', 91)) {
+            upgBase = new Decimal("1e10");
+        } else {
+            upgBase = new Decimal(10);
+        }
+    } else {
+        upgBase = new Decimal(2);
+    }
+    baseGain = baseGain.mul(upgBase.pow(player.inf.upgrades.length));
         
         if (player.inf.upgrades.includes(11)) {
             let inf = sanitizeDec(player.inf.infinity, 1);
@@ -989,8 +1049,15 @@ var displayThings = [
 	}
 ]
 
-function displayThingsRes(){
-	return 'Points: '+format(player.points)+' | '
+function displayThingsRes() {
+    let s = '点数：' + format(player.points);
+   if (player.inf && player.inf.infinity && player.inf.infinity.gte(1))  {
+        let ip = (player.inf && player.inf.points) || new Decimal(0);
+        let inf = (player.inf && player.inf.infinity) || new Decimal(0);
+        s += ' ｜无限点数：' + format(ip);
+        s += ' ｜无限：' + format(inf);
+    }
+    return s
 }
 
 function isEndgame() {
