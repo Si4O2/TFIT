@@ -25,11 +25,25 @@ addLayer("minigame1", {
     type: "none",
     resource: "数值",
     resetsNothing: true,
-    startData() { return { unlocked: true, points: new Decimal(0) } },
+    startData() { return { unlocked: true, points: new Decimal(0), gotImaginary: false, credits: new Decimal(0) } },
     layerShown() { return hasUpgrade('inf', 94); },
     
+    milestones: {
+        0: {
+            requirementDescription: "数值达到 e1.7976e308",
+            effectDescription: "解锁小游戏1点数，每次按下指数按钮获得1点",
+            done() { return player.minigame1.points.gte("1e1.7976e308"); },
+            unlocked() { return hasAchievement('minigame1', 44); }
+        },
+    },
+
+    upgrades: {
+        rows: 5,
+        cols: 5,
+    },
+
     achievements: {
-        rows: 4, 
+        rows: 5, 
         cols: 7,
         11: { name: "你迈出了第一步", tooltip: "数值为 1", done() { return player.minigame1.points.eq(1); }, unlocked: () => true },
         12: { name: "在十进制上越走越远", tooltip: "数值为 10", done() { return player.minigame1.points.eq(10); }, unlocked: () => true },
@@ -81,15 +95,53 @@ addLayer("minigame1", {
                 return p.gte(target.mul(0.99)) && p.lte(target.mul(1.01)); 
             }, 
             unlocked: () => true 
-        }, 
-               34: {
-            name: "都按一遍就好了",
-            tooltip: "数值为 225.4444（精确到 ±0.0001）",
-            done() {
+        },
+        34: { 
+            name: "都按一遍就好了", 
+            tooltip: "数值为 225.4444（精确到 ±0.0001）", 
+            done() { 
                 let p = player.minigame1.points;
-                return p.gte(225.4443) && p.lte(225.4445);
-            },
-            unlocked: () => true
+                return p.gte(225.4443) && p.lte(225.4445); 
+            }, 
+            unlocked: () => true 
+        },
+        35: { 
+            name: "还能再小吗", 
+            tooltip: "在数值为正的情况下，使数值小于 10<sup>-10<sup>9</sup></sup><br><br>奖励：解锁新按钮", 
+            done() { 
+                let target = new Decimal(10).pow(new Decimal(-1e9)); 
+                let p = player.minigame1.points;
+                return p.gt(0) && p.lt(target); 
+            }, 
+            unlocked: () => true 
+        },
+
+        41: { 
+            name: "负数？", 
+            tooltip: "数值为 -1（正好达到）", 
+            done() { return player.minigame1.points.eq(-1); }, 
+            unlocked: () => true 
+        },
+        42: { 
+            name: "负无限？", 
+            tooltip: "数值为 -(2<sup>1024</sup>)<br><br>奖励：无限获取 ×1.6", 
+            done() { return player.minigame1.points.eq(new Decimal(2).pow(1024).mul(-1)); }, 
+            unlocked: () => true 
+        },
+        43: { 
+            name: "负的大数", 
+            tooltip: "数值低于 -(10<sup>10<sup>9</sup></sup>)<br><br>奖励：解锁新按钮", 
+            done() { 
+                let target = new Decimal(10).pow(1e9).mul(-1); 
+                return player.minigame1.points.lt(target); 
+            }, 
+            unlocked: () => true 
+        },
+        44: { 
+            name: "虚数？不可能", 
+            tooltip: "数值为 i，但你做不到<br><br>奖励：解锁小游戏里程碑和升级界面", 
+            done() { return player.minigame1.gotImaginary; }, 
+            unlocked: () => true 
         }
     },
 
@@ -134,9 +186,15 @@ addLayer("minigame1", {
         21: {
             display() { return "^1.01"; },
             unlocked() { return hasAchievement('minigame1', 26); },
-            canClick() { return player.minigame1.points.gt(0); }, // 限制为正数
-            onClick() { player.minigame1.points = player.minigame1.points.pow(1.01); },
-            onHold() { player.minigame1.points = player.minigame1.points.pow(1.01); },
+            canClick() { return player.minigame1.points.gt(0); }, 
+            onClick() { 
+                player.minigame1.points = player.minigame1.points.pow(1.01); 
+                if (hasMilestone('minigame1', 0)) player.minigame1.credits = player.minigame1.credits.add(1);
+            },
+            onHold() { 
+                player.minigame1.points = player.minigame1.points.pow(1.01); 
+                if (hasMilestone('minigame1', 0)) player.minigame1.credits = player.minigame1.credits.add(1);
+            },
             style() { return { "width": "150px", "height": "150px", "font-size": "24px", "color": "#000", "background-color": "#55ddcc", "border-radius": "12px", "cursor": "pointer" }; }
         },
         22: {
@@ -166,9 +224,73 @@ addLayer("minigame1", {
         25: {
             display() { return "^0.99"; },
             unlocked() { return hasAchievement('minigame1', 33); },
-            canClick() { return player.minigame1.points.gt(0); }, // 限制为正数
-            onClick() { player.minigame1.points = player.minigame1.points.pow(0.99); },
-            onHold() { player.minigame1.points = player.minigame1.points.pow(0.99); },
+            canClick() { return player.minigame1.points.gt(0); }, 
+            onClick() { 
+                player.minigame1.points = player.minigame1.points.pow(0.99); 
+                if (hasMilestone('minigame1', 0)) player.minigame1.credits = player.minigame1.credits.add(1);
+            },
+            onHold() { 
+                player.minigame1.points = player.minigame1.points.pow(0.99); 
+                if (hasMilestone('minigame1', 0)) player.minigame1.credits = player.minigame1.credits.add(1);
+            },
+            style() { return { "width": "150px", "height": "150px", "font-size": "24px", "color": "#000", "background-color": "#55ddcc", "border-radius": "12px", "cursor": "pointer" }; }
+        },
+        31: {
+            display() { return "^0.5"; },
+            unlocked() { return hasAchievement('minigame1', 35); },
+            canClick() { return player.minigame1.points.gt(0) || player.minigame1.points.eq(-1); },
+            onClick() { 
+                if (player.minigame1.points.eq(-1)) {
+                    player.minigame1.gotImaginary = true; 
+                } else {
+                    player.minigame1.points = player.minigame1.points.pow(0.5); 
+                }
+                if (hasMilestone('minigame1', 0)) player.minigame1.credits = player.minigame1.credits.add(1);
+            },
+            onHold() { 
+                if (player.minigame1.points.eq(-1)) {
+                    player.minigame1.gotImaginary = true; 
+                } else {
+                    player.minigame1.points = player.minigame1.points.pow(0.5); 
+                }
+                if (hasMilestone('minigame1', 0)) player.minigame1.credits = player.minigame1.credits.add(1);
+            },
+            style() { return { "width": "150px", "height": "150px", "font-size": "24px", "color": "#000", "background-color": "#55ddcc", "border-radius": "12px", "cursor": "pointer" }; }
+        },
+        32: {
+            display() { return "*(-1)"; },
+            unlocked() { return hasAchievement('minigame1', 35); },
+            canClick() { return true; },
+            onClick() { player.minigame1.points = player.minigame1.points.mul(-1); },
+            onHold() { player.minigame1.points = player.minigame1.points.mul(-1); },
+            style() { return { "width": "150px", "height": "150px", "font-size": "24px", "color": "#000", "background-color": "#55ddcc", "border-radius": "12px", "cursor": "pointer" }; }
+        },
+        33: {
+            display() { return "^2"; },
+            unlocked() { return hasAchievement('minigame1', 43); },
+            canClick() { return player.minigame1.points.gt(0); }, 
+            onClick() { 
+                player.minigame1.points = player.minigame1.points.pow(2); 
+                if (hasMilestone('minigame1', 0)) player.minigame1.credits = player.minigame1.credits.add(1);
+            },
+            onHold() { 
+                player.minigame1.points = player.minigame1.points.pow(2); 
+                if (hasMilestone('minigame1', 0)) player.minigame1.credits = player.minigame1.credits.add(1);
+            },
+            style() { return { "width": "150px", "height": "150px", "font-size": "24px", "color": "#000", "background-color": "#55ddcc", "border-radius": "12px", "cursor": "pointer" }; }
+        },
+        34: {
+            display() { return "^(-1)"; },
+            unlocked() { return hasAchievement('minigame1', 43); },
+            canClick() { return player.minigame1.points.gt(0); }, 
+            onClick() { 
+                player.minigame1.points = player.minigame1.points.pow(-1); 
+                if (hasMilestone('minigame1', 0)) player.minigame1.credits = player.minigame1.credits.add(1);
+            },
+            onHold() { 
+                player.minigame1.points = player.minigame1.points.pow(-1); 
+                if (hasMilestone('minigame1', 0)) player.minigame1.credits = player.minigame1.credits.add(1);
+            },
             style() { return { "width": "150px", "height": "150px", "font-size": "24px", "color": "#000", "background-color": "#55ddcc", "border-radius": "12px", "cursor": "pointer" }; }
         }
     },
@@ -182,11 +304,38 @@ addLayer("minigame1", {
                         let p = player.minigame1.points;
                         return `<div style="font-size: 20px; margin-top: 10px;">当前精确数值：<span style="color: #55ddcc; font-weight: bold; font-size: 24px;">${p.toString()}</span></div>`;
                     }],
+                    ["display-text", function() {
+                        if (hasMilestone('minigame1', 0)) {
+                            return `<div style="font-size: 20px; margin-top: 5px;">你有 <h2 style="color: #eee308; display: inline; margin: 0; text-shadow: 0px 0px 5px #eee308;">${format(player.minigame1.credits)}</h2> 小游戏1点数</div>`;
+                        }
+                        return "";
+                    }],
                     ["display-text", "<br>"],
                     ["row", [["clickable", 11], ["clickable", 12], ["clickable", 13], ["clickable", 14], ["clickable", 15]]],
                     ["row", [["clickable", 21], ["clickable", 22], ["clickable", 23], ["clickable", 24], ["clickable", 25]]],
+                    ["row", [["clickable", 31], ["clickable", 32], ["clickable", 33], ["clickable", 34]]],
                     ["display-text", "<br><br>"],
                     "achievements"
+                ]
+            },
+            "里程碑和升级": {
+                unlocked: () => hasAchievement('minigame1', 44),
+                content: [
+                    "main-display",
+                    ["display-text", function() {
+                        let p = player.minigame1.points;
+                        return `<div style="font-size: 20px; margin-top: 10px;">当前精确数值：<span style="color: #55ddcc; font-weight: bold; font-size: 24px;">${p.toString()}</span></div>`;
+                    }],
+                    ["display-text", function() {
+                        if (hasMilestone('minigame1', 0)) {
+                            return `<div style="font-size: 20px; margin-top: 5px;">你有 <h2 style="color: #eee308; display: inline; margin: 0; text-shadow: 0px 0px 5px #eee308;">${format(player.minigame1.credits)}</h2> 小游戏1点数</div>`;
+                        }
+                        return "";
+                    }],
+                    ["display-text", "<br><br>"],
+                    "milestones",
+                    ["display-text", "<br><br>"],
+                    "upgrades"
                 ]
             }
         }
