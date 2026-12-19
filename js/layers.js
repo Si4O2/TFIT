@@ -24,20 +24,20 @@ addLayer("ach", {
             done() { return hasAchievement('ach', 47) }
         },
         3: {
-    requirementDescription: "获得成就 54",
-    effectDescription: "仰望星空 在宇宙中外还有无尽的奥秘 获得成就54后可使游戏速度+10x",
-    done() { return hasAchievement('ach', 85) }
-}, 
-                100: {
-                requirementDescription: "完成成就 28",
-                effectDescription: "离线时间存储上限变为 1 小时",
-                done() { return hasAchievement('ach', 47) }
-            },
-            101: {
-                requirementDescription: "完成成就 54",
-                effectDescription: "离线时间存储上限变为 2 小时",
-                done() { return hasAchievement('ach', 85) }
-            }
+            requirementDescription: "获得成就 54",
+            effectDescription: "仰望星空 在宇宙中外还有无尽的奥秘 获得成就54后可使游戏速度+10x",
+            done() { return hasAchievement('ach', 85) }
+        },
+        100: {
+            requirementDescription: "完成成就 28",
+            effectDescription: "离线时间存储上限变为 1 小时",
+            done() { return hasAchievement('ach', 47) }
+        },
+        101: {
+            requirementDescription: "完成成就 54",
+            effectDescription: "离线时间存储上限变为 2 小时",
+            done() { return hasAchievement('ach', 85) }
+        }
     },
     clickables: {
         11: {
@@ -67,42 +67,47 @@ addLayer("ach", {
         }
     },
     update(diff) {
-    if (!player.ach.ms) player.ach.ms = {};
-    let bonus = 0;
-    if (player.ach.ms.ms0) bonus += 1;
-    if (player.ach.ms.ms1_2) bonus += 2;
-    if (player.ach.ms.ms1_3) bonus += 3;
-    if (player.ach.ms.ms2) bonus += 5;
-    if (player.ach.ms.ms3) bonus += 10;
-    player.devSpeed = 1 + bonus;
-},
+        if (!player.ach.ms) player.ach.ms = {};
+        let bonus = 0;
+        if (player.ach.ms.ms0) bonus += 1;
+        if (player.ach.ms.ms1_2) bonus += 2;
+        if (player.ach.ms.ms1_3) bonus += 3;
+        if (player.ach.ms.ms2) bonus += 5;
+        if (player.ach.ms.ms3) bonus += 10;
+        player.devSpeed = 1 + bonus;
+    },
     microtabs: {
         main: {
             "成就": {
                 content: [
-                    ["display-text", function() {
+                                        ["display-text", function() {
                         let achConfig = layers.ach.achievements;
                         let achIds = Object.keys(achConfig).filter(k => !isNaN(k));
                         let total = achIds.length;
                         let count = achIds.filter(id => hasAchievement('ach', id)).length;
-                        return `<div style="font-size:20px;font-weight:bold;color:#f1c40f;margin-bottom:10px;">已完成成就：${count} / ${total}</div>`;
+                        return `<div style="font-size:20px;font-weight:bold;color:#f1c40f;margin-bottom:10px;">已完成成就：<h2 style="color: #f1c40f; display: inline; margin: 0; text-shadow: 0px 0px 5px #f1c40f;">${count}</h2> / <h2 style="color: #f1c40f; display: inline; margin: 0; text-shadow: 0px 0px 5px #f1c40f;">${total}</h2></div>`;
                     }],
                     "achievements"
                 ]
             },
             "变速里程碑": {
                 content: [
-                    "milestones",
+                    ["milestones", [0, 1, 2, 3]],
                     ["display-text", "<br><div style='color:#aaa;'>点击下方原版按钮切换速度加成</div>"],
                     ["row", [["clickable", 11]]],
                     ["row", [["clickable", 12], ["clickable", 13]]],
                     ["row", [["clickable", 14], ["clickable", 15]]]
                 ]
+            },
+            "离线里程碑": {
+                content: [
+                    ["milestones", [100, 101]]
+                ]
             }
         }
     },
     achievements: {
-        rows: 9, cols: 7,
+        rows: 11, cols: 7,
         11: { name: "1.一百万", tooltip: "达到 1,000,000 分", done() { return player.points.gte(1e6) }, unlocked: () => true },
         12: { name: "2.100级", tooltip: "红色乘数工厂达到 100 级", done() { return _getBuyLvl(11).gte(100) }, unlocked: () => true },
         13: { name: "3.转生", tooltip: "完成一次转生（pm > 1）", done() { return getPrestigeMult().gt(1) }, unlocked: () => true },
@@ -157,15 +162,22 @@ addLayer("ach", {
         83: { name: "52.IP越来越大", tooltip: "达到 1e15 IP", done() { return player.inf && player.inf.points.gte("1e15") }, unlocked: () => true },
         84: { name: "53.这生成器太有力量了", tooltip: "生成器指数达到 1<br><br>奖励：生成器指数在大于 1 时加成通用指数", done() { return getEffectiveGE().gte(1) }, unlocked: () => true },
         85: { name: "54.仰望星空", tooltip: "解锁星星（购买 u91）<br><br>奖励：无限获取 ×1.5", done() { return hasUpgrade('inf', 91) }, unlocked: () => true },
-                        86: { name: "55.漂亮的星尘", tooltip: "获得 1000 星尘<br><br>奖励：无限次数加成星尘", done() { return player.inf && player.inf.stardust.gte(1000); }, unlocked: () => true },
-            87: { name: "56.百指红圈", tooltip: "红色乘数达到 1e100<br><br>奖励：红色乘数工厂效率^1.02", done() { return getLayerMultiplier('red').gte("1e100"); }, unlocked: () => true },
-            91: { name: "57.还有？", tooltip: "购买无限升级 92<br><br>奖励：每个无限升级提供的分数增益由 ×10 提升至 ×1e10", done() { return hasUpgrade('inf', 92); }, unlocked: () => true },
-            92: { name: "58.星星越积越多", tooltip: "购买 5 颗星星<br><br>奖励：星尘获取自增", done() { return player.inf && player.inf.stars.gte(5); }, unlocked: () => true },
-            93: { name: "59.疯狂通胀", tooltip: "获得 1e63 IP", done() { return player.inf && player.inf.points.gte("1e63") }, unlocked: () => true },
-            94: { name: "60.全部觉醒", tooltip: "购买 g10<br><br>奖励：g10 效率提升 30%", done() { return player.inf && player.inf.generators[25].gte(1); }, unlocked: () => true },
-            95: { name: "61.星星成长", tooltip: "达到 16 颗星星", done() { return player.inf && player.inf.stars.gte(16) }, unlocked: () => true },
-            96: { name: "62.半程永恒", tooltip: "获得 1.34e154 IP", done() { return player.inf && player.inf.points.gte("1.34e154") }, unlocked: () => true },
-            97: { name: "63.永远...的...终点...？", tooltip: "达到 1.8e308 IP", done() { return player.inf && player.inf.points.gte("1.8e308") }, unlocked: () => true }, },
+        86: { name: "55.漂亮的星尘", tooltip: "获得 1000 星尘<br><br>奖励：无限次数加成星尘", done() { return player.inf && player.inf.stardust.gte(1000); }, unlocked: () => true },
+        87: { name: "56.百指红圈", tooltip: "红色乘数达到 1e100<br><br>奖励：红色乘数工厂效率^1.02", done() { return getLayerMultiplier('red').gte("1e100"); }, unlocked: () => true },
+        91: { name: "57.还有？", tooltip: "购买无限升级 92<br><br>奖励：每个无限升级提供的分数增益由 ×10 提升至 ×1e10", done() { return hasUpgrade('inf', 92); }, unlocked: () => true },
+        92: { name: "58.星星越积越多", tooltip: "购买 5 颗星星<br><br>奖励：星尘获取自增", done() { return player.inf && player.inf.stars.gte(5); }, unlocked: () => true },
+        93: { name: "59.疯狂通胀", tooltip: "获得 1e63 IP", done() { return player.inf && player.inf.points.gte("1e63") }, unlocked: () => true },
+        94: { name: "60.全部觉醒", tooltip: "购买 g10<br><br>奖励：g10 效率提升 30%", done() { return player.inf && player.inf.generators[25].gte(1) }, unlocked: () => true },
+        95: { name: "61.又变快了", tooltip: "获得 1e93 IP", done() { return player.inf && player.inf.points.gte("1e93") }, unlocked: () => true },
+        96: { name: "62.没完了是吧", tooltip: "购买无限升级 101<br><br>奖励：IP 获取 ^1.02", done() { return hasUpgrade('inf', 101); }, unlocked: () => true },
+        97: { name: "63.何时结束折磨", tooltip: "达到 1e130 IP<br><br>奖励：IP 获取 ^1.03", done() { return player.inf && player.inf.points.gte("1e130") }, unlocked: () => true },
+        101: { name: "64.无限天堂", tooltip: "无限次数达到 1e9<br><br>奖励：无限次数加成星尘获取", done() { return player.inf && player.inf.infinity.gte("1e9") }, unlocked: () => true },
+        102: { name: "65.半程无限", tooltip: "获得 1.34e154 IP", done() { return player.inf && player.inf.points.gte("1.34e154") }, unlocked: () => true },
+        103: { name: "66.疑似复制器", tooltip: "递进能量达到 1e9<br><br>奖励：IP 获取 ^1.05", done() { return player.prog && player.prog.points.gte("1e9") }, unlocked: () => true },
+        104: { name: "67.你不用担心它会被重置", tooltip: "获得 1 递进核心<br><br>奖励：IP 获取 ×67（在指数前生效）", done() { return player.prog && player.prog.cores.gte(1) }, unlocked: () => true },
+                105: { name: "68.快结束了吗", tooltip: "获得 6 递进核心", done() { return player.prog && player.prog.cores.gte(6) }, unlocked: () => true },
+            106: { name: "69.永恒......", tooltip: "达到 1.8e308 IP", done() { return player.inf && player.inf.points.gte("1.8e308") }, unlocked: () => true },
+    },
     tabFormat: [
         ["display-text", function() { return getPointsDisplay() }],
         ["microtabs", "main"]
@@ -233,7 +245,6 @@ addLayer("auto", {
                     maxLvl = new Decimal(0);
                 }
                 if (maxLvl.lt(0)) maxLvl = new Decimal(0);
-                // 🛡️ maxLvl 非有限（Infinity/NaN）时不写入，避免 Infinity 污染 prm.buyables
                 if (maxLvl.isNaN() || !maxLvl.isFinite()) maxLvl = new Decimal(0);
                 
                 for (let i = 1; i <= 4; i++) {
@@ -374,7 +385,7 @@ for (let k of multiplierOrder) {
             let price = getBuyablePrice(key, lvl);
             let c = multiplierColors[key];
 
-return `<div>等级：${formatWhole(lvl)}</div>
+            return `<div>等级：${formatWhole(lvl)}</div>
                 <div>每秒 +${format(eff)} ${multiplierNames[key]}</div>
                 <div>价格：${format(price)} 点数</div>`;
         },
@@ -456,7 +467,6 @@ addLayer("p", {
     update(diff) {
         ensureMultiplierData();
         ensurePrestigeData();
-        // 🛡️ 清理 player.points 的 NaN/Infinity，防止自动购买时把 NaN 传染给 buyable
         if (!(player.points instanceof Decimal) || player.points.isNaN() || !player.points.isFinite()) {
             player.points = new Decimal(0);
         }
@@ -489,11 +499,26 @@ addLayer("p", {
             }
         }
     },
-    tabFormat: [
+        tabFormat: [
         ["display-text", function() { return getPointsDisplay() }],
         ["display-text", function() { return getMultiplierList() }],
         "buyables",
         ["clickable", 11],
+                                        ["display-text", function() {
+            let s = '<div style="margin-top: 20px; font-size: 20px;">当前各工厂每级价格倍率：</div>';
+            s += '<div style="display:flex; flex-wrap:wrap; gap:10px 18px; margin-top: 10px; justify-content:center;">';
+            s += multiplierOrder.map(k => {
+                let c = multiplierColors[k];
+                let mult = getActualBaseMult(k); // 每级价格倍率 m（含等级成长+各类修正）
+                let displayNum = Number(mult.toString()).toFixed(5);
+                return `<div style="white-space:nowrap;">
+                    ${multiplierNames[k]}：
+                    <h2 style="color: ${c}; display: inline; margin: 0; text-shadow: 0px 0px 5px ${c};">×${displayNum}</h2>
+                </div>`;
+            }).join('');
+            s += '</div>';
+            return s;
+        }]
     ],
     layerShown(){return true},
 })
@@ -539,20 +564,20 @@ addLayer("pt", {
         },
     },
     tabFormat: [
-    ["display-text", function() { return getPointsDisplay() }],
-    ["display-text", function() {
-        ensurePrestigeData();
-        let exp = new Decimal(1).add(player.pt.pe);
-        return `<div style="font-size:22px;color:#31aeb0;font-weight:bold;margin-bottom:8px;">声望</div>
-                <div style="font-size:18px;">声望乘数 pm：<span style="color:${prestigeMultColor};font-weight:bold;">x${format(player.pt.pm)}</span></div>
-                <div style="font-size:18px;">声望指数 pe：<span style="color:${generalExponentColor};font-weight:bold;">${format(player.pt.pe)}</span></div>
-                <div style="font-size:16px;color:#aaaaaa;">普通指数 = 1 + pe = ${format(exp)}</div>
-                <div style="font-size:14px;color:#888888;">上次声望分数：${format(player.pt.lastScore)}</div>
-                <div style="font-size:14px;color:#888888;">声望门槛：${format(PRESTIGE_THRESHOLD)}</div>
-                <div style="margin-top:12px;"></div>`;
-    }],
-    ["clickable", 11],
-],
+        ["display-text", function() { return getPointsDisplay() }],
+        ["display-text", function() {
+            ensurePrestigeData();
+            let exp = new Decimal(1).add(player.pt.pe);
+            return `<div style="font-size:22px;color:#31aeb0;font-weight:bold;margin-bottom:8px;">声望</div>
+                    <div style="font-size:18px; margin-top: 5px;">声望乘数 pm：<h2 style="color: ${prestigeMultColor}; display: inline; margin: 0; text-shadow: 0px 0px 5px ${prestigeMultColor};">x${format(player.pt.pm)}</h2></div>
+                    <div style="font-size:18px; margin-top: 5px;">声望指数 pe：<h2 style="color: ${generalExponentColor}; display: inline; margin: 0; text-shadow: 0px 0px 5px ${generalExponentColor};">${format(player.pt.pe)}</h2></div>
+                    <div style="font-size:16px;color:#aaaaaa; margin-top: 5px;">普通指数 = 1 + pe = ${format(exp)}</div>
+                    <div style="font-size:14px;color:#888888;">上次声望分数：${format(player.pt.lastScore)}</div>
+                    <div style="font-size:14px;color:#888888;">声望门槛：${format(PRESTIGE_THRESHOLD)}</div>
+                    <div style="margin-top:12px;"></div>`;
+        }],
+        ["clickable", 11],
+    ],
 })
 
 var _prmBuyables = { rows: 1, cols: 4 };
@@ -729,8 +754,11 @@ for (let i = 0; i < 10; i++) {
                         let g3Count = sanitizeDec(player.inf.generators[13], 0);
                         eff = eff.mul(new Decimal(1.1).mul(g3Count.add(1)));
                     }
+                } else if (genIndex === 10) {
+                    if (typeof hasAchievement === 'function' && hasAchievement('ach', 94)) {
+                        eff = eff.mul(1.3);
+                    }
                 }
-                // u11 扩展：根据星尘购买项 41 的等级，生效至 g(1+等级)
                 if (player.inf.upgrades.includes(11) && new Decimal(genIndex - 1).lte(getStardustBuyableLvl(41))) {
                     eff = eff.mul(sanitizeDec(player.inf.infinity, 0).max(1));
                 }
@@ -738,11 +766,11 @@ for (let i = 0; i < 10; i++) {
                 if (typeof hasAchievement === 'function' && hasAchievement('ach', 82)) {
                     eff = eff.mul(new Decimal(1.02).pow(getAchievementsCompleted()));
                 }
-                if (inChallenge('inf', 31)) eff = eff.mul(1.2);
+                                if (inChallenge('inf', 31)) eff = eff.mul(1.2);
                 if (hasChallenge('inf', 23)) eff = eff.mul(2);
-                // 🛡️ 显示用的 eff 兜底
                 eff = sanitizeDec(eff, 0);
-                effStr = `<div>每秒产出：${format(eff)} ${genIndex === 1 ? 'GP' : 'g' + (genIndex-1)}</div>`;
+                eff = sanitizeDec(eff.mul(getStardustEffect()).mul(getProgEffect()), 0);
+                effStr = `<div>每秒产出：<h2 style="color: #00ff00; display: inline; margin: 0; text-shadow: 0px 0px 5px #00ff00;">${format(eff)}</h2> ${genIndex === 1 ? 'GP' : 'g' + (genIndex-1)}</div>`;
             }
 
             return `<div>等级：${formatWhole(lvl)}</div>
@@ -764,14 +792,12 @@ for (let i = 0; i < 10; i++) {
             if (!player.inf.points.gte(price)) return;
             player.inf.points = player.inf.points.sub(price);
             player.inf.generators[pid] = lvl.add(1);
-            // 🛡️ gens 兜底后再 +1
             let curGens = sanitizeDec(player.inf.gens[pid], 0);
             player.inf.gens[pid] = curGens.add(1);
         },
     };
 }
 
-// ===== 星星系统 buyables =====
 _infBuyables[31] = {
     title: "购买星星",
     cost(x) { return getStarPrice(player.inf.stars || new Decimal(0)); },
@@ -779,7 +805,7 @@ _infBuyables[31] = {
         ensureInfinityData();
         let stars = sanitizeDec(player.inf.stars, 0);
         let price = getStarPrice(stars);
-        return `<div>当前星星数：${formatWhole(stars)}</div>
+        return `<div>当前星星数：<h2 style="color: #ffd700; display: inline; margin: 0; text-shadow: 0px 0px 5px #ffd700;">${formatWhole(stars)}</h2></div>
             <div>下一颗价格：${format(price)} 无限点数</div>`;
     },
     canAfford() {
@@ -794,7 +820,6 @@ _infBuyables[31] = {
         if (!player.inf.points || player.inf.points.isNaN() || !player.inf.points.isFinite()) return;
         if (!player.inf.points.gte(price)) return;
         player.inf.points = player.inf.points.sub(price);
-        // 🛡️ 星星累加前兜底
         player.inf.stars = stars.add(1);
     },
 };
@@ -856,26 +881,24 @@ _infBuyables[33] = {
 };
 
 _infBuyables[41] = {
-        title: "无限升级扩展",
-        cost(x) { return new Decimal(10).pow(new Decimal(6).add(new Decimal(6).mul(x))); },
-        display() {
-            ensureInfinityData();
-            let lvl = getStardustBuyableLvl(41);
-            let price = new Decimal(10).pow(new Decimal(6).add(new Decimal(6).mul(lvl)));
-            let maxStr = lvl.gte(9) ? '<div style="color:#f1c40f;">已达到上限</div>' : '';
-            
-            // 动态生成文本
-            let genDesc = "u11效果生效于g1";
-            if (lvl.gt(0)) {
-                genDesc += `-g${formatWhole(lvl.add(1))}`;
-            }
-            
-            return `<div>等级：${formatWhole(lvl)} / 9</div>
+    title: "无限升级扩展",
+    cost(x) { return new Decimal(10).pow(new Decimal(6).add(new Decimal(6).mul(x))); },
+    display() {
+        ensureInfinityData();
+        let lvl = getStardustBuyableLvl(41);
+        let price = new Decimal(10).pow(new Decimal(6).add(new Decimal(6).mul(lvl)));
+        let maxStr = lvl.gte(9) ? '<div style="color:#f1c40f;">已达到上限</div>' : '';
+        
+        let genDesc = "u11效果生效于g1";
+        if (lvl.gt(0)) {
+            genDesc += `-g${formatWhole(lvl.add(1))}`;
+        }
+
+        return `<div>等级：${formatWhole(lvl)} / 9</div>
             <div>${genDesc}</div>
             <div>价格：${format(price)} 星尘</div>
             ${maxStr}`;
-        },
-        // ...
+    },
     canAfford() {
         ensureInfinityData();
         let lvl = getStardustBuyableLvl(41);
@@ -1009,24 +1032,20 @@ addLayer("inf", {
     layerShown(){ return hasAchievement('ach', 47); },
     update(diff) {
         ensureInfinityData();
-        // 归一化 null / undefined，避免误触发重置
         let curChallenge = player.inf.activeChallenge || null;
         let lastChallenge = player.inf.lastActiveChallenge || null;
         if (lastChallenge !== curChallenge) {
             player.inf.lastActiveChallenge = curChallenge;
             hardResetAll();
         }
-        // 🛡️ gens 读值统一走 sanitizeDec
         let currentGens = {};
         for (let bid of genIds) currentGens[bid] = sanitizeDec(player.inf.gens[bid], 0);
 
-        // 星尘产出（🛡️ 累加前兜底）
         let sdGain = sanitizeDec(getStardustGain().mul(diff), 0);
         if (sdGain.gt(0)) {
             player.inf.stardust = sanitizeDec(player.inf.stardust, 0).add(sdGain);
         }
 
-        // 成就 #51（id 82）：每个已完成的成就 ×1.02 加成所有生成器效果（每 tick 只算一次）
         let ach82Mult = new Decimal(1);
         if (typeof hasAchievement === 'function' && hasAchievement('ach', 82)) {
             ach82Mult = new Decimal(1.02).pow(getAchievementsCompleted());
@@ -1036,7 +1055,6 @@ addLayer("inf", {
             let bid = genIds[i];
             let lvl = sanitizeDec(player.inf.generators[bid], 0);
             if (lvl.lte(0)) continue;
-            // 🛡️ eff 前身用 sanitizeDec
             let eff = currentGens[bid].mul(new Decimal(2).pow(lvl.sub(1)));
             if (i === 0) {
                 if (hasAchievement('ach', 51)) eff = eff.mul(1.2);
@@ -1075,18 +1093,15 @@ addLayer("inf", {
                     eff = eff.mul(g2Count.max(1));
                 }
             } else if (i === 3) {
-                // u81：已购买的 g3 加成 g4，公式 1.1 * (g3 + 1)
                 if (player.inf.upgrades.includes(81)) {
                     let g3Count = sanitizeDec(player.inf.generators[13], 0);
                     eff = eff.mul(new Decimal(1.1).mul(g3Count.add(1)));
                 }
             } else if (i === 9) {
-                // 成就60（id 94）：g10 效率提升 30%
                 if (typeof hasAchievement === 'function' && hasAchievement('ach', 94)) {
                     eff = eff.mul(1.3);
                 }
             }
-            // u11 扩展：根据星尘购买项 41 的等级，生效至 g(1+等级)
             if (player.inf.upgrades.includes(11) && new Decimal(i).lte(getStardustBuyableLvl(41))) {
                 eff = eff.mul(sanitizeDec(player.inf.infinity, 0).max(1));
             }
@@ -1094,35 +1109,31 @@ addLayer("inf", {
             if (ach82Mult.gt(1)) eff = eff.mul(ach82Mult);
             if (inChallenge('inf', 31)) eff = eff.mul(1.2);
             if (hasChallenge('inf', 23)) eff = eff.mul(2);
-            // 🛡️ eff 兜底
             eff = sanitizeDec(eff, 0);
             let gain = sanitizeDec(eff.mul(diff), 0);
             if (gain.lte(0)) continue;
-            let sdEff = getStardustEffect();
-            gain = sanitizeDec(gain.mul(sdEff), 0);
+                let sdEff = getStardustEffect();
+            let progEff = getProgEffect();
+            gain = sanitizeDec(gain.mul(sdEff).mul(progEff), 0);
             if (i === 0) {
-                // 🛡️ gp 累加前兜底
-                player.inf.gp = sanitizeDec(player.inf.gp, 0).add(gain);
+                player.inf.gp = softCapGP(sanitizeDec(player.inf.gp, 0).add(gain));
             } else {
                 let prevBid = genIds[i - 1];
-                // 🛡️ gens 累加前兜底
                 player.inf.gens[prevBid] = sanitizeDec(player.inf.gens[prevBid], 0).add(gain);
             }
         }
 
-        // u65：每秒自动获取重置时可获取的无限的 (1% + lvl52%)
         if (player.inf.upgrades.includes(65)) {
             let lvl52 = getStardustBuyableLvl(52);
             let rate = new Decimal(0.01).add(new Decimal(0.01).mul(lvl52));
             let passive = sanitizeDec(getInfinityGain().mul(rate).mul(diff), 0);
             if (passive.gt(0)) {
-                // 🛡️ infinity 累加前兜底
                 player.inf.infinity = sanitizeDec(player.inf.infinity, 0).add(passive);
             }
         }
     },
     upgrades: {
-        rows: 9,
+        rows: 10,
         cols: 5,
         11: {
             title: "无限生成与自动化",
@@ -1345,12 +1356,12 @@ addLayer("inf", {
             currencyLayer: "inf", currencyInternalName: "points", currencyDisplayName: "无限点数",
             unlocked: () => hasUpgrade('inf', 52),
             effect() {
-    let p = (player.points || new Decimal(1));
-    if (p.lt(10)) return new Decimal(1);
-    let lgs = p.log10();
-    if (lgs.lt(10)) return new Decimal(1);
-    return lgs.log10().pow(0.9);
-},
+                let p = (player.points || new Decimal(1));
+                if (p.lt(10)) return new Decimal(1);
+                let lgs = p.log10();
+                if (lgs.lt(10)) return new Decimal(1);
+                return lgs.log10().pow(0.9);
+            },
             effectDisplay() { return `×${format(this.effect())}`; }
         },
         54: {
@@ -1550,12 +1561,12 @@ addLayer("inf", {
             currencyLayer: "inf", currencyInternalName: "points", currencyDisplayName: "无限点数",
             unlocked: () => hasUpgrade('inf', 84),
             effect() {
-    let gp = (player.inf && player.inf.gp) || new Decimal(0);
-    let gpSafe = gp.max(1);
-    let bonus = gpSafe.log10().add(1).log10().add(1).div(50).mul(1.8);
-    if (bonus.gt(16.38)) bonus = new Decimal(16.38);
-    return bonus;
-},
+                let gp = (player.inf && player.inf.gp) || new Decimal(0);
+                let gpSafe = gp.max(1);
+                let bonus = gpSafe.log10().add(1).log10().add(1).div(50).mul(1.8);
+                if (bonus.gt(16.38)) bonus = new Decimal(16.38);
+                return bonus;
+            },
             effectDisplay() { return `+${format(this.effect())}`; }
         },
         91: {
@@ -1565,20 +1576,18 @@ addLayer("inf", {
             currencyLayer: "inf", currencyInternalName: "points", currencyDisplayName: "无限点数",
             unlocked: () => hasUpgrade('inf', 85),
         },
-              92: {
-                title: "无限膨胀",
-                description: "无限获取 ×5<br>通用指数 ×1.05",
-                
+        92: {
+            title: "无限膨胀",
+            description: "无限获取 ×5<br>通用指数 ×1.05",
             cost: new Decimal("1e40"),
             currencyLayer: "inf", currencyInternalName: "points", currencyDisplayName: "无限点数",
             unlocked: () => hasUpgrade('inf', 91) && player.inf.stars.gte(3),
             effect() { return new Decimal(5); },
             effectDisplay() { return `×${format(this.effect())}`; }
         },
-      
-                    93: {
-                title: "无限再膨胀",
-                description: "无限获取 ×10<br>无限次数加成星尘获取",
+        93: {
+            title: "无限再膨胀",
+            description: "无限获取 ×10<br>无限次数加成星尘获取",
             cost: new Decimal("1e50"),
             currencyLayer: "inf", currencyInternalName: "points", currencyDisplayName: "无限点数",
             unlocked: () => hasUpgrade('inf', 92) && player.inf.stars.gte(5),
@@ -1592,14 +1601,63 @@ addLayer("inf", {
             currencyLayer: "inf", currencyInternalName: "points", currencyDisplayName: "无限点数",
             unlocked: () => hasUpgrade('inf', 93) && player.inf.stars.gte(8),
         },
-                95: {
-            title: "我保证是最后一个",
+        95: {
+            title: "我保证不是最后一",
             description: "永恒前最后的升级了<br>星尘获取 ×100",
             cost: new Decimal("8.88e88"),
             currencyLayer: "inf", currencyInternalName: "points", currencyDisplayName: "无限点数",
             unlocked: () => hasUpgrade('inf', 94) && player.inf.stars.gte(16),
             effect() { return new Decimal(100); },
             effectDisplay() { return `×${format(this.effect())}`; }
+        },
+        101: {
+            title: "速度要开始增长了",
+            description: "IP 加成星尘获取",
+            cost: new Decimal("1e100"),
+            currencyLayer: "inf", currencyInternalName: "points", currencyDisplayName: "无限点数",
+            unlocked: () => hasUpgrade('inf', 95) && player.inf.stars.gte(19),
+            effect() {
+                let ip = player.inf.points || new Decimal(0);
+                return ip.add(1).log10().add(1);
+            },
+            effectDisplay() { return `×${format(this.effect())}`; }
+        },
+        102: {
+            title: "降本增效",
+            description: "所有颜色工厂价格倍率 -1",
+            cost: new Decimal("1e115"),
+            currencyLayer: "inf", currencyInternalName: "points", currencyDisplayName: "无限点数",
+            unlocked: () => hasUpgrade('inf', 101) && player.inf.stars.gte(23),
+            effect() { return new Decimal(1); },
+            effectDisplay() { return `-${format(this.effect())}`; }
+        },
+                103: {
+            title: "降本增效II",
+            description: "所有颜色工厂价格倍率 ^0.8",
+            cost: new Decimal("1e120"),
+            currencyLayer: "inf", currencyInternalName: "points", currencyDisplayName: "无限点数",
+            unlocked: () => hasUpgrade('inf', 102) && player.inf.stars.gte(23),
+            effect() { return new Decimal(0.8); },
+            effectDisplay() { return `^${format(this.effect())}`; }
+        },
+                104: {
+            title: "无限大助推",
+            description: "IP 加成无限获取",
+            cost: new Decimal("1e130"),
+            currencyLayer: "inf", currencyInternalName: "points", currencyDisplayName: "无限点数",
+            unlocked: () => hasUpgrade('inf', 103),
+            effect() {
+                let ip = sanitizeDec(player.inf.points, 0);
+                return new Decimal(1).add(ip.add(1).log10().pow(0.5));
+            },
+            effectDisplay() { return `×${format(this.effect())}`; }
+        },
+                105: {
+            title: "下一阶段",
+            description: "解锁递进器层级",
+            cost: new Decimal("1e145"),
+            currencyLayer: "inf", currencyInternalName: "points", currencyDisplayName: "无限点数",
+            unlocked: () => hasUpgrade('inf', 104),
         },
     },
     challenges: {
@@ -1670,9 +1728,9 @@ addLayer("inf", {
                         let ge = getEffectiveGE();
                         let gp = sanitizeDec(player.inf.gp, 0);
                         let gpMult = getGPMult(gp, ge);
-                        return `<div style="font-size:20px;color:#fefefe;margin-bottom:15px;">
-                                    你拥有 <span style="color:#00ff00;">${format(gp)}</span><sup><span style="color:#00ffff;">${format(ge)}</span></sup> 生成器能量<br>
-                                    加成各种颜色乘数获取 * <span style="color:#87ceeb;">${format(gpMult)}</span>
+                        return `<div style="font-size:20px;color:#fefefe;margin-bottom:15px;line-height: 1.8;">
+                                    你拥有 <h2 style="color: #00ff00; display: inline; margin: 0; text-shadow: 0px 0px 5px #00ff00;">${format(gp)}</h2><sup><h2 style="color: #00ffff; display: inline; margin: 0; text-shadow: 0px 0px 5px #00ffff;">${format(ge)}</h2></sup> 生成器能量<br>
+                                    加成各种颜色乘数获取 * <h2 style="color: #87ceeb; display: inline; margin: 0; text-shadow: 0px 0px 5px #87ceeb;">${format(gpMult)}</h2>
                                 </div>`;
                     }],
                     ["row", [["buyable", 11], ["buyable", 12], ["buyable", 13], ["buyable", 14], ["buyable", 15]]],
@@ -1693,11 +1751,11 @@ addLayer("inf", {
                         let sdEff = getStardustEffect();
                         let base = getStarBase();
                         let exp = getStarExponent();
-                        return `<div style="font-size:20px;color:#fefefe;margin-bottom:15px;">
-                            你拥有 <span style="color:#ffd700;">${formatWhole(stars)}</span> 颗星星<br>
-                            星尘：<span style="color:#87ceeb;">${format(stardust)}</span><br>
-                            每秒产生星尘：${format(sdGain)}<br>
-                            星尘效果（加成所有生成器）：×${format(sdEff)}<br>
+                        return `<div style="font-size:20px;color:#fefefe;margin-bottom:15px;line-height: 1.8;">
+                            你拥有 <h2 style="color: #ffd700; display: inline; margin: 0; text-shadow: 0px 0px 5px #ffd700;">${formatWhole(stars)}</h2> 颗星星<br>
+                            星尘：<h2 style="color: #87ceeb; display: inline; margin: 0; text-shadow: 0px 0px 5px #87ceeb;">${format(stardust)}</h2><br>
+                            每秒产生星尘：<h2 style="color: #87ceeb; display: inline; margin: 0; text-shadow: 0px 0px 5px #87ceeb;">${format(sdGain)}</h2><br>
+                            星尘效果（加成所有生成器）：×<h2 style="color: #87ceeb; display: inline; margin: 0; text-shadow: 0px 0px 5px #87ceeb;">${format(sdEff)}</h2><br>
                             星星基础：${format(base)}　星星指数：${format(exp)}
                         </div>`;
                     }],
@@ -1718,9 +1776,224 @@ addLayer("inf", {
         "main-display",
         ["display-text", function() {
             ensureInfinityData();
-            return `<div style="font-size:20px;color:#fefefe;margin-bottom:10px;margin-top:5px;">你有 ${format(player.inf.infinity)} 无限</div>`;
+            return `<div style="font-size:20px;color:#fefefe;margin-bottom:10px;margin-top:5px;">你有 <h2 style="color: #ff66dd; display: inline; margin: 0; text-shadow: 0px 0px 5px #ff66dd;">${format(player.inf.infinity)}</h2> 无限</div>`;
         }],
         ["clickable", 11],
         ["microtabs", "main"]
     ]
+})
+addLayer("prog", {
+    name: "递进器",
+    symbol: "递进器",
+    position: 1,
+    row: 3,
+    color: "#67eef0",
+    type: "none",
+    resource: "递进能量",
+    resetsNothing: true,
+    startData() { return {
+        unlocked: true,
+        points: new Decimal(1),
+        cores: new Decimal(0),
+        buyables: { 11: new Decimal(0), 12: new Decimal(0), 13: new Decimal(0) }
+    }},
+    layerShown() { return hasUpgrade('inf', 105); },
+
+    update(diff) {
+        ensureProgData();
+        let energy = getProgEnergy();
+
+        // 购买项12：递进速度 (10/9)^x 次/秒
+        let lvl12 = sanitizeDec(player.prog.buyables[12], 0);
+        let rate = new Decimal(10).div(9).pow(lvl12);
+
+        // 购买项11：倍率 = 1 + x%，0级时正好是1，不增长
+        let lvl11 = sanitizeDec(player.prog.buyables[11], 0);
+        let multPerStep = new Decimal(1).add(lvl11.div(100));
+
+        let steps = rate.mul(diff);
+        if (steps.gt(0) && multPerStep.gt(1)) {
+            let factor = multPerStep.pow(steps);
+            if (factor.isFinite() && !factor.isNaN()) {
+                energy = energy.mul(factor);
+            }
+        }
+
+        if (energy.gt("1.8e308")) energy = new Decimal("1.8e308");
+        if (energy.lt(1)) energy = new Decimal(1);
+        player.prog.points = energy;
+    },
+
+    buyables: {
+        11: {
+            title: "递进加倍",
+            cost(x) { return new Decimal(10).pow(new Decimal(140).add(new Decimal(15).mul(x))); },
+            display() {
+                ensureProgData();
+                let lvl = sanitizeDec(player.prog.buyables[11], 0);
+                let price = new Decimal(10).pow(new Decimal(140).add(new Decimal(15).mul(lvl)));
+                return `<div>等级：${formatWhole(lvl)} / 100</div>
+                    <div>效果：递进倍率 +${format(lvl)}%</div>
+                    <div>价格：${format(price)} 无限点数</div>`;
+            },
+            canAfford() {
+                ensureProgData();
+                let lvl = sanitizeDec(player.prog.buyables[11], 0);
+                if (lvl.gte(100)) return false;
+                let price = new Decimal(10).pow(new Decimal(140).add(new Decimal(15).mul(lvl)));
+                return player.inf.points && !player.inf.points.isNaN() && player.inf.points.isFinite() && player.inf.points.gte(price);
+            },
+            buy() {
+                ensureProgData();
+                let lvl = sanitizeDec(player.prog.buyables[11], 0);
+                if (lvl.gte(100)) return;
+                let price = new Decimal(10).pow(new Decimal(140).add(new Decimal(15).mul(lvl)));
+                if (!player.inf.points || player.inf.points.isNaN() || !player.inf.points.isFinite()) return;
+                if (!player.inf.points.gte(price)) return;
+                player.inf.points = player.inf.points.sub(price);
+                player.prog.buyables[11] = lvl.add(1);
+            },
+        },
+        12: {
+            title: "递进速率",
+            cost(x) { return new Decimal(10).pow(new Decimal(140).add(new Decimal(10).mul(x))); },
+            display() {
+                ensureProgData();
+                let lvl = sanitizeDec(player.prog.buyables[12], 0);
+                let price = new Decimal(10).pow(new Decimal(140).add(new Decimal(10).mul(lvl)));
+                let speed = new Decimal(10).div(9).pow(lvl);
+                return `<div>等级：${formatWhole(lvl)} / 65</div>
+                    <div>效果：递进速度 ${format(speed)} 次/秒</div>
+                    <div>价格：${format(price)} 无限点数</div>`;
+            },
+            canAfford() {
+                ensureProgData();
+                let lvl = sanitizeDec(player.prog.buyables[12], 0);
+                if (lvl.gte(65)) return false;
+                let price = new Decimal(10).pow(new Decimal(140).add(new Decimal(10).mul(lvl)));
+                return player.inf.points && !player.inf.points.isNaN() && player.inf.points.isFinite() && player.inf.points.gte(price);
+            },
+            buy() {
+                ensureProgData();
+                let lvl = sanitizeDec(player.prog.buyables[12], 0);
+                if (lvl.gte(65)) return;
+                let price = new Decimal(10).pow(new Decimal(140).add(new Decimal(10).mul(lvl)));
+                if (!player.inf.points || player.inf.points.isNaN() || !player.inf.points.isFinite()) return;
+                if (!player.inf.points.gte(price)) return;
+                player.inf.points = player.inf.points.sub(price);
+                player.prog.buyables[12] = lvl.add(1);
+            },
+        },
+        13: {
+            title: "递进坍缩",
+            cost(x) { return new Decimal(10).pow(new Decimal(170).add(new Decimal(25).mul(x))); },
+            display() {
+                ensureProgData();
+                let lvl = sanitizeDec(player.prog.buyables[13], 0);
+                let price = new Decimal(10).pow(new Decimal(170).add(new Decimal(25).mul(lvl)));
+                return `<div>等级：${formatWhole(lvl)}</div>
+                    <div>效果：坍缩上限 ${format(lvl)}</div>
+                    <div>价格：${format(price)} 无限点数</div>`;
+            },
+            canAfford() {
+                ensureProgData();
+                let lvl = sanitizeDec(player.prog.buyables[13], 0);
+                let price = new Decimal(10).pow(new Decimal(170).add(new Decimal(25).mul(lvl)));
+                return player.inf.points && !player.inf.points.isNaN() && player.inf.points.isFinite() && player.inf.points.gte(price);
+            },
+            buy() {
+                ensureProgData();
+                let lvl = sanitizeDec(player.prog.buyables[13], 0);
+                let price = new Decimal(10).pow(new Decimal(170).add(new Decimal(25).mul(lvl)));
+                if (!player.inf.points || player.inf.points.isNaN() || !player.inf.points.isFinite()) return;
+                if (!player.inf.points.gte(price)) return;
+                player.inf.points = player.inf.points.sub(price);
+                player.prog.buyables[13] = lvl.add(1);
+            },
+        },
+    },
+
+        clickables: {
+        11: {
+            title() { return "递进坍缩"; },
+            display() {
+                ensureProgData();
+                let energyFull = getProgEnergy().gte("1.8e308");
+                let cores = getProgCores();
+                let limit = sanitizeDec(player.prog.buyables[13], 0);
+                let notFull = cores.lt(limit);
+                let can = energyFull && notFull;
+                let status;
+                if (!notFull) status = "<span style='color:#ff7f7f;'>已达坍缩上限</span>";
+                else if (!energyFull) status = "<span style='color:#ff7f7f;'>能量未满</span>";
+                else status = "<span style='color:#7fff7f;'>已就绪</span>";
+                return `递进坍缩<br>${status}<br>重置递进能量并 +1 核心（购买项保留）<br>核心：${formatWhole(cores)} / ${formatWhole(limit)}`;
+            },
+            canClick() {
+                ensureProgData();
+                return getProgEnergy().gte("1.8e308") && getProgCores().lt(sanitizeDec(player.prog.buyables[13], 0));
+            },
+            onClick() {
+                ensureProgData();
+                if (!getProgEnergy().gte("1.8e308")) return;
+                if (getProgCores().gte(sanitizeDec(player.prog.buyables[13], 0))) return;
+                player.prog.points = new Decimal(1);
+                player.prog.cores = getProgCores().add(1);
+            },
+            style() {
+                ensureProgData();
+                let can = getProgEnergy().gte("1.8e308") && getProgCores().lt(sanitizeDec(player.prog.buyables[13], 0));
+                return {
+                    "width": "320px", "height": "130px", "min-height": "130px", "border-radius": "10px",
+                    "border": "2px solid " + (can ? "#67eef0" : "#555555"),
+                    "background-color": can ? "#173b3d" : "#2a2a2a", "color": "#ffffff",
+                    "cursor": can ? "pointer" : "not-allowed", "opacity": can ? "1" : "0.7",
+                    "padding": "8px", "text-align": "center",
+                };
+            },
+        },
+    },
+
+    tabFormat: [
+        ["display-text", function() { return getPointsDisplay() }],
+        "main-display",
+                ["display-text", function() {
+            ensureProgData();
+            let lvl11 = sanitizeDec(player.prog.buyables[11], 0);
+            let lvl12 = sanitizeDec(player.prog.buyables[12], 0);
+            let multPerStep = new Decimal(1).add(lvl11.div(100));
+            let rate = new Decimal(10).div(9).pow(lvl12);
+            let devSpeed = (player.devSpeed && player.devSpeed > 0) ? new Decimal(player.devSpeed) : new Decimal(1);
+            let perSecond = multPerStep.pow(rate.mul(devSpeed));
+            return `<div style="font-size:16px; color:#aaa; margin-top:4px;">每秒递进器实际增长倍率：×<h2 style="color:#67eef0; display:inline; margin:0; text-shadow:0px 0px 5px #67eef0;">${format(perSecond)}</h2>（已计入时间加速 ×${format(devSpeed)}）</div>`;
+        }],
+        ["display-text", function() {
+            ensureProgData();
+            let eff = getProgEffect();
+            let energy = getProgEnergy();
+            return `<div style="font-size:18px; margin-top:6px;">递进能量效果（加成所有生成器）：×<h2 style="color:#67eef0; display:inline; margin:0; text-shadow:0px 0px 5px #67eef0;">${format(eff)}</h2></div>
+                    <div style="font-size:14px; color:#aaa; margin-top:2px;">公式：[lg(10 + ${format(energy)})]^${format(new Decimal(3).add(getProgCoreExpBonus()))}</div>`;
+        }],
+                ["display-text", function() {
+            ensureProgData();
+            let cores = getProgCores();
+            let limit = sanitizeDec(player.prog.buyables[13], 0);
+            return `<div style="font-size:18px; margin-top:6px;">递进核心数量：<h2 style="color:#00d7ff; display:inline; margin:0; text-shadow:0px 0px 5px #00d7ff;">${formatWhole(cores)}</h2> / <h2 style="color:#00d7ff; display:inline; margin:0; text-shadow:0px 0px 5px #00d7ff;">${formatWhole(limit)}</h2></div>`;
+        }],
+                ["display-text", function() {
+            ensureProgData();
+            let cores = getProgCores();
+            if (cores.lte(0)) return "";
+            let expBonus = getProgCoreExpBonus();
+            let geBonus = getProgCoreGEBonus();
+            let ipMult = new Decimal(10).pow(cores);
+            return `<div style="font-size:16px; color:#aaa; margin-top:4px; line-height: 1.8;">
+                核心效果：递进效果指数 +<h2 style="color:#67eef0; display:inline; margin:0; text-shadow:0px 0px 5px #67eef0;">${format(expBonus)}</h2> ｜ 生成器指数 +<h2 style="color:#00d7ff; display:inline; margin:0; text-shadow:0px 0px 5px #00d7ff;">${format(geBonus)}</h2> ｜ IP 获取 ×<h2 style="color:#ff66dd; display:inline; margin:0; text-shadow:0px 0px 5px #ff66dd;">${format(ipMult)}</h2>
+            </div>`;
+        }],
+        ["display-text", "<br>"],
+        ["row", [["buyable", 11], ["buyable", 12], ["buyable", 13]]],
+        ["display-text", "<br>"],
+        ["clickable", 11],
+    ],
 })

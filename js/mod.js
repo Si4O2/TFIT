@@ -59,13 +59,20 @@ var colors = {
 
 function hiddenLeftTable(){ return false }
 
-let VERSION = { num: "1.004", name: "Literally nothing" }
+let VERSION = { num: "1.005", name: "Literally nothing" }
 
 function changelog(){
 	return i18n(`
 		<br><br><br><h1>更新日志:</h1><br>(存在<span style='color: red'>剧透警告</span>)<br><br>
 		<span style="font-size: 22px;">
 		<h2>交流群：317351448<br>欢迎进群讨论</h2><br>
+				<h3>v1.005 递进直至永恒
+		26/12/19</h3><br>
+		- 游戏内大多数值文本改用html样式显示<br>
+		- 新增一行无限升级（绝对的最后一行）<br>
+		- 稍加完善小游戏1<br>
+		- 添加新层级：递进器（本质复制器2.0）<br>
+		- 残局：69成就（1.8e308IP）<br><br>
 		<h3>v1.004 小游戏更新
 		26/12/12</h3><br>
 		- 开发了小游戏1的界面（部分）<br>
@@ -159,7 +166,7 @@ function getStardustGain() {
     let base = getStarBase();
     let gain = new Decimal(0.25).mul(base.pow(stars));
     // 成就55（id 86）：无限次数加成星尘，公式 lg(inf + 1)
-        if (typeof hasAchievement === 'function' && hasAchievement('ach', 86)) {
+    if (typeof hasAchievement === 'function' && hasAchievement('ach', 86)) {
         let inf = sanitizeDec(player.inf.infinity, 0);
         gain = gain.mul(inf.add(1).log10());
     }
@@ -175,7 +182,7 @@ function getStardustGain() {
             }
         }
     }
-        // u93：无限次数加成星尘获取，公式 lg(inf + 10)
+    // u93：无限次数加成星尘获取，公式 lg(inf + 10)
     if (player.inf.upgrades && player.inf.upgrades.includes(93)) {
         let inf = sanitizeDec(player.inf.infinity, 0);
         let mult = inf.add(10).log10();
@@ -183,7 +190,7 @@ function getStardustGain() {
             gain = gain.mul(mult);
         }
     }
-        // u95：星尘获取 ×100
+    // u95：星尘获取 ×100
     if (player.inf.upgrades && player.inf.upgrades.includes(95)) {
         gain = gain.mul(100);
     }
@@ -191,6 +198,23 @@ function getStardustGain() {
     if (typeof hasAchievement === 'function' && hasAchievement('minigame1', 31)) {
         gain = gain.mul(5);
     }
+    // u101：IP 加成星尘获取 (1 + lg(ip + 1))
+    if (player.inf.upgrades && player.inf.upgrades.includes(101)) {
+        let ip = sanitizeDec(player.inf.points, 0);
+        let mult = ip.add(1).log10().add(1);
+        if (mult.gt(0) && !mult.isNaN() && mult.isFinite()) {
+            gain = gain.mul(mult);
+        }
+    }
+        // 成就64（id 101）：无限次数加成星尘获取，公式 1 + lg(inf + 1)
+    if (typeof hasAchievement === 'function' && hasAchievement('ach', 101)) {
+        let inf = sanitizeDec(player.inf.infinity, 0);
+        let mult = new Decimal(1).add(inf.add(1).log10());
+        if (mult.gt(0) && !mult.isNaN() && mult.isFinite()) {
+            gain = gain.mul(mult);
+        }
+    }
+    
     return sanitizeDec(gain, 0);
 }
 
@@ -218,6 +242,55 @@ function getStarPrice(n) {
     } else {
         return new Decimal("1e200").mul(new Decimal(10).pow(new Decimal(15).mul(starIndex.sub(33))));
     }
+}
+// ===== 递进器系统 =====
+function ensureProgData() {
+    if (!player.prog) player.prog = {};
+    player.prog.points = sanitizeDec(player.prog.points, 1);
+    if (player.prog.points.lt(1)) player.prog.points = new Decimal(1);
+    if (player.prog.points.gt("1.8e308")) player.prog.points = new Decimal("1.8e308");
+    player.prog.cores = sanitizeDec(player.prog.cores, 0);
+    if (!player.prog.buyables) player.prog.buyables = {};
+    for (let id of [11, 12, 13]) {
+        player.prog.buyables[id] = sanitizeDec(player.prog.buyables[id], 0);
+    }
+}
+
+function getProgEnergy() {
+    if (!player.prog || player.prog.points === undefined) return new Decimal(1);
+    let e = sanitizeDec(player.prog.points, 1);
+    if (e.lt(1)) e = new Decimal(1);
+    if (e.gt("1.8e308")) e = new Decimal("1.8e308");
+    return e;
+}
+
+function getProgCores() {
+    if (!player.prog || player.prog.cores === undefined) return new Decimal(0);
+    return sanitizeDec(player.prog.cores, 0);
+}
+
+function getProgCoreExpBonus() {
+    // 每个核心使递进能量效果指数 +0.05
+    return getProgCores().mul(0.05);
+}
+
+function getProgCoreGEBonus() {
+    // 生成器指数 +0.02，软上限 +1（50核心）后每核心 +0.0075
+    let c = getProgCores();
+    if (c.lte(0)) return new Decimal(0);
+    let first = c.min(50).mul(0.02);
+    let after = c.sub(50).max(0).mul(0.0075);
+    return first.add(after);
+}
+
+function getProgEffect() {
+    let energy = getProgEnergy();
+    let exp = new Decimal(3).add(getProgCoreExpBonus());
+    let inner = energy.add(10).log10();
+    if (inner.lt(0)) inner = new Decimal(0);
+    let eff = inner.pow(exp);
+    if (eff.lt(1)) eff = new Decimal(1);
+    return sanitizeDec(eff, 1);
 }
 
 // ===== 乘数系统 =====
@@ -251,19 +324,73 @@ var buyableConfig = {
     white:  { id: 25, base: new Decimal(1e27), mult: new Decimal(1.56), eff: new Decimal(0.002)  },
 };
 
+// 统一计算当前等级下的实际倍率（含等级成长，以及所有成/挑战/升级对倍率的修正）
+function calcBuyableMult(key, lvl) {
+    let cfg = buyableConfig[key];
+    let x = new Decimal(lvl || 0);
+    if (x.isNaN() || !x.isFinite() || x.lt(0)) x = new Decimal(0);
+
+    // 1. 基础倍率 + 等级成长
+    let m = cfg.mult.add(MULT_GROWTH_PER_LEVEL.mul(x));
+
+    // 2. 成就37：红色乘数工厂价格倍率基础 -0.03
+    if (key === "red" && typeof hasAchievement === 'function' && hasAchievement('ach', 37)) {
+        m = m.sub(0.03);
+    }
+
+    // 3. 挑战33奖励：所有颜色价格倍率 ^0.9
+    if (typeof hasChallenge === 'function' && hasChallenge('inf', 33)) {
+        m = m.pow(0.9);
+    }
+
+    // 4. u102：所有工厂价格倍率 -1
+    if (player.inf && player.inf.upgrades && player.inf.upgrades.includes(102)) {
+        m = m.sub(1);
+    }
+
+    // 保护机制1：最低 1.00001
+    if (m.lt(1.00001)) {
+        m = new Decimal(1.00001);
+    }
+
+    // 5. u103：所有工厂价格倍率 ^0.8
+    if (player.inf && player.inf.upgrades && player.inf.upgrades.includes(103)) {
+        m = m.pow(0.8);
+    }
+
+    // 保护机制2：最低 1.00001
+    if (m.lt(1.00001)) {
+        m = new Decimal(1.00001);
+    }
+
+    return sanitizeDec(m, 1.00001);
+}
+
 function getBuyablePrice(key, lvl){
     let cfg = buyableConfig[key];
     let x = new Decimal(lvl || 0);
     if (x.isNaN() || !x.isFinite() || x.lt(0)) x = new Decimal(0);
-    let baseMult = cfg.mult;
-    if (key === "red" && typeof hasAchievement === 'function' && hasAchievement('ach', 37)) {
-        baseMult = baseMult.sub(0.03);
-    }
-    if (typeof hasChallenge === 'function' && hasChallenge('inf', 33)) {
-        baseMult = baseMult.pow(0.9);
-    }
-    let m = baseMult.add(MULT_GROWTH_PER_LEVEL.mul(x));
+    let m = calcBuyableMult(key, x);
     return cfg.base.mul(m.pow(x));
+}
+
+// 供 UI 显示使用：返回该等级下的实际倍率
+function getActualBaseMult(key, lvl){
+    if (lvl === undefined) lvl = _getBuyLvl(buyableConfig[key].id);
+    return calcBuyableMult(key, lvl);
+}
+function getBuyableTotalMult(key, lvl) {
+    if (lvl === undefined) lvl = _getBuyLvl(buyableConfig[key].id);
+    let x = new Decimal(lvl || 0);
+    if (x.isNaN() || !x.isFinite() || x.lt(0)) x = new Decimal(0);
+    if (x.lte(0)) return new Decimal(1);
+    let m = calcBuyableMult(key, x);
+    return sanitizeDec(m.pow(x), 1);
+}
+
+// 兼容旧调用名称
+function getBuyableBaseMult(key){
+    return getActualBaseMult(key, _getBuyLvl(buyableConfig[key].id));
 }
 
 function _getBuyLvl(id){
@@ -277,12 +404,28 @@ function _setBuyLvl(id, v){
     player.p.buyables[id] = new Decimal(v);
 }
 
+// ===== gp 软上限 =====
+function softCapGP(gp) {
+    if (!(gp instanceof Decimal) || gp.isNaN() || !gp.isFinite()) return new Decimal(0);
+    if (gp.lt(1)) return gp.max(0);
+    if (gp.lte("1e1000")) return gp;
+    let lgs = gp.log10();
+    let excess = lgs.sub(1000).max(0);
+    return new Decimal(10).pow(new Decimal(1000).add(excess.add(1).log10()));
+}
+
 function getGPMult(gp, ge) {
+    gp = softCapGP(sanitizeDec(gp, 0));
+    if (gp.lt(1)) gp = new Decimal(1);
     let val = gp.pow(ge);
+    if (!(val instanceof Decimal) || val.isNaN() || !val.isFinite()) return new Decimal("1e1000");
     if (val.lt(1)) return new Decimal(1);
     if (val.gt("1e1000")) {
-        let res = new Decimal(10).pow(new Decimal(1000).mul(val.log10().log10()));
-        return sanitizeDec(res, 1);
+        // 真正压缩：10^(1000 + log10(log10(val) - 1000 + 1))
+        let lgs = val.log10();
+        let excess = lgs.sub(1000).max(0);
+        let capped = new Decimal(10).pow(new Decimal(1000).add(excess.add(1).log10()));
+        return sanitizeDec(capped, 1);
     }
     return sanitizeDec(val, 1);
 }
@@ -290,7 +433,7 @@ function getGPMult(gp, ge) {
 // 计算有效生成器指数（含 u35、u82、u85）
 function getEffectiveGE() {
     ensureInfinityData();
-    let gp = sanitizeDec(player.inf.gp, 0);
+let gp = softCapGP(sanitizeDec(player.inf.gp, 0));
     let ge = sanitizeDec(player.inf.ge, 0.666);
     let upgs = player.inf.upgrades || [];
     if (upgs.includes(35)) ge = ge.add(0.08);
@@ -301,6 +444,8 @@ function getEffectiveGE() {
         if (bonus.gt(16.38)) bonus = new Decimal(16.38);
         ge = ge.add(bonus);
     }
+        // 递进核心：生成器指数加成
+    ge = ge.add(getProgCoreGEBonus());
     return sanitizeDec(ge, 0.666);
 }
 
@@ -338,10 +483,10 @@ function getMultiplierGain(key){
     if (key === "red" && typeof hasAchievement === 'function' && hasAchievement('ach', 51)) {
         gain = gain.mul(1.2);
     }
-// 成就56（id 87）：红色乘数工厂效率^1.02
-if (key === "red" && typeof hasAchievement === 'function' && hasAchievement('ach', 87)) {
-    if (gain.gt(0)) gain = gain.pow(1.02);
-}
+    // 成就56（id 87）：红色乘数工厂效率^1.02
+    if (key === "red" && typeof hasAchievement === 'function' && hasAchievement('ach', 87)) {
+        if (gain.gt(0)) gain = gain.pow(1.02);
+    }
     ensureInfinityData();
     let upgs = player.inf.upgrades || [];
     if (upgs.includes(13)) gain = gain.mul(1.1);
@@ -439,7 +584,7 @@ function getGeneralExponent() {
     if (player.inf.upgrades && player.inf.upgrades.includes(73)) {
         base = base.mul(1.1);
     }
-        // u92：通用指数 ×1.05
+    // u92：通用指数 ×1.05
     if (player.inf.upgrades && player.inf.upgrades.includes(92)) {
         base = base.mul(1.05);
     }
@@ -771,7 +916,7 @@ function ensureInfinityData() {
     if (!player.inf) player.inf = {};
     player.inf.points = sanitizeDec(player.inf.points, 0);
     player.inf.infinity = sanitizeDec(player.inf.infinity, 0);
-    player.inf.gp = sanitizeDec(player.inf.gp, 0);
+player.inf.gp = softCapGP(sanitizeDec(player.inf.gp, 0));
     player.inf.ge = sanitizeDec(player.inf.ge, 0.666);
     player.inf.stars = sanitizeDec(player.inf.stars, 0);
     player.inf.stardust = sanitizeDec(player.inf.stardust, 0);
@@ -848,9 +993,31 @@ function getInfinityIP(pts) {
     }
     if (typeof hasAchievement === 'function' && hasAchievement('ach', 76)) ipGain = ipGain.mul(2);
     if (typeof hasAchievement === 'function' && hasAchievement('ach', 81)) ipGain = ipGain.mul(1.5);
+    // 成就67（id 104）：IP 获取 ×67（在指数前生效）
+    if (typeof hasAchievement === 'function' && hasAchievement('ach', 104)) {
+        ipGain = ipGain.mul(67);
+    }
+    // 成就62（id 96）：IP 获取 ^1.02
+    if (typeof hasAchievement === 'function' && hasAchievement('ach', 96)) {
+        ipGain = ipGain.pow(1.02);
+    }
+    // 成就63（id 97）：IP 获取 ^1.03
+    if (typeof hasAchievement === 'function' && hasAchievement('ach', 97)) {
+        ipGain = ipGain.pow(1.03);
+    }
+    // 成就66（id 103）：IP 获取 ^1.05
+    if (typeof hasAchievement === 'function' && hasAchievement('ach', 103)) {
+        ipGain = ipGain.pow(1.05);
+    }
+        // 递进核心：每个核心 IP 获取 ×10（在指数奖励之后生效）
+    if (typeof getProgCores === 'function') {
+        let cores = getProgCores();
+        if (cores.gt(0)) {
+            ipGain = ipGain.mul(new Decimal(10).pow(cores));
+        }
+    }
     // IP 硬上限 1.8e308
-    if (ipGain.gt("1.8e308")) ipGain = new Decimal("1.8e308");
-    return sanitizeDec(ipGain, 0);
+    if (ipGain.gt("1.8e308")) ipGain = new Decimal("1.8e308"); return sanitizeDec(ipGain, 0);
 }
 
 function getInfinityGain() {
@@ -881,6 +1048,18 @@ function getInfinityGain() {
     if (lvl42.gt(0)) infGain = infGain.mul(new Decimal(1).add(lvl42));
     // 成就 #54（id 85）：无限获取 ×1.5
     if (typeof hasAchievement === 'function' && hasAchievement('ach', 85)) infGain = infGain.mul(1.5);
+    // 小游戏成就42：无限获取 ×1.6
+    if (typeof hasAchievement === 'function' && hasAchievement('minigame1', 42)) {
+        infGain = infGain.mul(1.6);
+    }
+        // u104：IP 加成无限获取，公式 1 + (lg(ip+1))^0.5
+    if (player.inf.upgrades && player.inf.upgrades.includes(104)) {
+        let ip = sanitizeDec(player.inf.points, 0);
+        let mult = new Decimal(1).add(ip.add(1).log10().pow(0.5));
+        if (mult.gt(0) && !mult.isNaN() && mult.isFinite()) {
+            infGain = infGain.mul(mult);
+        }
+    }
     return sanitizeDec(infGain, 0);
 }
 
@@ -911,18 +1090,18 @@ function getScoreGain(){
     ensureInfinityData();
     let baseGain = getScoreProduct().mul(getPrm3Effect()).pow(getGeneralExponent());
     if (player.inf.upgrades) {
-    let upgBase;
-    if (typeof hasAchievement === 'function' && hasAchievement('ach', 65)) {
-        // 成就57（id 91）：×10 提升至 ×1e10
-        if (typeof hasAchievement === 'function' && hasAchievement('ach', 91)) {
-            upgBase = new Decimal("1e10");
+        let upgBase;
+        if (typeof hasAchievement === 'function' && hasAchievement('ach', 65)) {
+            // 成就57（id 91）：×10 提升至 ×1e10
+            if (typeof hasAchievement === 'function' && hasAchievement('ach', 91)) {
+                upgBase = new Decimal("1e10");
+            } else {
+                upgBase = new Decimal(10);
+            }
         } else {
-            upgBase = new Decimal(10);
+            upgBase = new Decimal(2);
         }
-    } else {
-        upgBase = new Decimal(2);
-    }
-    baseGain = baseGain.mul(upgBase.pow(player.inf.upgrades.length));
+        baseGain = baseGain.mul(upgBase.pow(player.inf.upgrades.length));
         
         if (player.inf.upgrades.includes(11)) {
             let inf = sanitizeDec(player.inf.infinity, 1);
@@ -998,28 +1177,28 @@ function getMultiplierDisplay(){
 }
 
 function getMultiplierList() {
-	ensureMultiplierData()
-	let s = '<div class="overlayThing">'
-	s += '<div style="font-size:22px;margin-bottom:8px;">乘数数量</div>'
-	s += '<div style="display:flex;flex-wrap:wrap;gap:10px 18px;align-items:center;">'
-	s += multiplierOrder.map(k => {
-		let c = multiplierColors[k]
-		return `<div style="white-space:nowrap;">
+    ensureMultiplierData()
+    let s = '<div class="overlayThing">'
+    s += '<div style="font-size:22px;margin-bottom:8px;">乘数数量</div>'
+    s += '<div style="display:flex;flex-wrap:wrap;gap:10px 18px;align-items:center;">'
+    s += multiplierOrder.map(k => {
+        let c = multiplierColors[k]
+        return `<div style="white-space:nowrap;">
             ${multiplierNames[k]}：
-            <span style="color:${c};font-weight:bold;">x${format(getLayerMultiplier(k))}</span>
+            <h2 style="color: ${c}; display: inline; margin: 0; text-shadow: 0px 0px 5px ${c};">x${format(getLayerMultiplier(k))}</h2>
         </div>`
-	}).join('')
-	s += `<div style="white-space:nowrap;">
+    }).join('')
+    s += `<div style="white-space:nowrap;">
         声望乘数：
-        <span style="color:${prestigeMultColor};font-weight:bold;">x${format(getPrestigeMult())}</span>
+        <h2 style="color: ${prestigeMultColor}; display: inline; margin: 0; text-shadow: 0px 0px 5px ${prestigeMultColor};">x${format(getPrestigeMult())}</h2>
     </div>`
-	s += `<div style="white-space:nowrap;">
+    s += `<div style="white-space:nowrap;">
         通用指数：
-        <span style="color:${generalExponentColor};font-weight:bold;">${format(getGeneralExponent())}</span>
+        <h2 style="color: ${generalExponentColor}; display: inline; margin: 0; text-shadow: 0px 0px 5px ${generalExponentColor};">${format(getGeneralExponent())}</h2>
     </div>`
-	s += '</div>'
-	s += '</div>'
-	return s
+    s += '</div>'
+    s += '</div>'
+    return s
 }
 
 function getPointGen() {
@@ -1027,7 +1206,7 @@ function getPointGen() {
     if (!(player.points instanceof Decimal) || player.points.isNaN() || !player.points.isFinite()) {
         player.points = new Decimal(0);
     }
-	if(!canGenPoints()) return new Decimal(0)
+    if(!canGenPoints()) return new Decimal(0)
     ensureMultiplierData()
     ensurePrestigeData()
     ensureAscensionData()
@@ -1051,11 +1230,14 @@ var displayThings = [
 
 function displayThingsRes() {
     let s = '点数：' + format(player.points);
-   if (player.inf && player.inf.infinity && player.inf.infinity.gte(1))  {
+    if (player.inf && player.inf.infinity && player.inf.infinity.gte(1)) {
         let ip = (player.inf && player.inf.points) || new Decimal(0);
         let inf = (player.inf && player.inf.infinity) || new Decimal(0);
         s += ' ｜无限点数：' + format(ip);
         s += ' ｜无限：' + format(inf);
+    }
+    if (typeof getProgCores === 'function' && getProgCores().gt(0)) {
+        s += ' ｜递进核心：' + formatWhole(getProgCores());
     }
     return s
 }
