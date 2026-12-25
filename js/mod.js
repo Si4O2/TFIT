@@ -39,6 +39,7 @@ let modInfo = {
 Object.defineProperty(modInfo, 'offlineLimit', {
     get: function() {
         if (typeof hasAchievement === 'function') {
+            if (hasAchievement('ach', 106)) return 3; // 3小时（成就69）
             if (hasAchievement('ach', 85)) return 2; // 2小时
             if (hasAchievement('ach', 47)) return 1; // 1小时
         }
@@ -59,13 +60,20 @@ var colors = {
 
 function hiddenLeftTable(){ return false }
 
-let VERSION = { num: "1.005", name: "Literally nothing" }
+let VERSION = { num: "1.006", name: "26-Chri" }
 
 function changelog(){
 	return i18n(`
 		<br><br><br><h1>更新日志:</h1><br>(存在<span style='color: red'>剧透警告</span>)<br><br>
 		<span style="font-size: 22px;">
 		<h2>交流群：317351448<br>欢迎进群讨论</h2><br>
+				<h3>v1.006 26-Chri
+		26/12/25</h3> <br>
+		- 祝大家圣诞节快乐！当前版本额外福利：IP获取*2<br>
+		- 增加新层级：永恒！<br>
+		- 永恒层进度：里程碑、升级（一行）、挑战（一个）<br>
+		- 更改了版本号记录方式<br>
+		- 添加许多文本与数值显示<br><br>
 				<h3>v1.005 递进直至永恒
 		26/12/19</h3><br>
 		- 游戏内大多数值文本改用html样式显示<br>
@@ -206,7 +214,7 @@ function getStardustGain() {
             gain = gain.mul(mult);
         }
     }
-        // 成就64（id 101）：无限次数加成星尘获取，公式 1 + lg(inf + 1)
+    // 成就64（id 101）：无限次数加成星尘获取，公式 1 + lg(inf + 1)
     if (typeof hasAchievement === 'function' && hasAchievement('ach', 101)) {
         let inf = sanitizeDec(player.inf.infinity, 0);
         let mult = new Decimal(1).add(inf.add(1).log10());
@@ -214,7 +222,10 @@ function getStardustGain() {
             gain = gain.mul(mult);
         }
     }
-    
+    // 永恒加成：星尘获取
+    if (typeof getEternityStardustBonus === 'function') {
+        gain = gain.mul(getEternityStardustBonus(getCurrentEtr()));
+    }
     return sanitizeDec(gain, 0);
 }
 
@@ -291,6 +302,267 @@ function getProgEffect() {
     let eff = inner.pow(exp);
     if (eff.lt(1)) eff = new Decimal(1);
     return sanitizeDec(eff, 1);
+}
+// ===== 递进器时间预估 =====
+function getProgPerSecond() {
+    ensureProgData();
+    let lvl11 = sanitizeDec(player.prog.buyables[11], 0);
+    let lvl12 = sanitizeDec(player.prog.buyables[12], 0);
+    let multPerStep = new Decimal(1).add(lvl11.div(100));
+    let rate = new Decimal(10).div(9).pow(lvl12);
+    let devSpeed = (player.devSpeed && player.devSpeed > 0) ? new Decimal(player.devSpeed) : new Decimal(1);
+    return multPerStep.pow(rate.mul(devSpeed));
+}
+
+function getProgTimeToNextCore() {
+    let energy = getProgEnergy();
+    let perSecond = getProgPerSecond();
+    if (perSecond.lte(1) || perSecond.isNaN() || !perSecond.isFinite()) {
+        return new Decimal("1e1000");
+    }
+    let need = new Decimal(308.25).sub(energy.log10());
+    if (need.lte(0)) return new Decimal(0);
+    let denom = perSecond.log10();
+    if (denom.lte(0)) return new Decimal("1e1000");
+    return need.div(denom);
+}
+
+function getProgTimeToMaxCores() {
+    ensureProgData();
+    let cores = getProgCores();
+    let limit = sanitizeDec(player.prog.buyables[13], 0);
+    if (cores.gte(limit)) return new Decimal(0);
+    let timeNext = getProgTimeToNextCore();
+    let perSecond = getProgPerSecond();
+    if (perSecond.lte(1) || perSecond.isNaN() || !perSecond.isFinite()) {
+        return new Decimal("1e1000");
+    }
+    let denom = perSecond.log10();
+    if (denom.lte(0)) return new Decimal("1e1000");
+    let timeFull = new Decimal(308.25).div(denom);
+    let remaining = limit.sub(cores).sub(1);
+    if (remaining.lt(0)) remaining = new Decimal(0);
+    return timeNext.add(timeFull.mul(remaining));
+}
+
+function formatProgTime(sec) {
+    if (!(sec instanceof Decimal) || sec.isNaN() || !sec.isFinite()) return "∞";
+    if (sec.gt("1e100")) return "∞";
+    if (sec.lt(1)) {
+        return sec.mul(1000).toNumber().toFixed(2) + " ms";
+    }
+    return sec.toNumber().toFixed(2) + " s";
+}
+//永恒系统
+function ensureEternityData() {
+    if (!player.et) player.et = {};
+    player.et.points = sanitizeDec(player.et.points, 0);
+    player.et.etr = sanitizeDec(player.et.etr, 0);
+    player.et.ap = sanitizeDec(player.et.ap, 0);
+if (!player.et.challengeCounts || typeof player.et.challengeCounts !== 'object') player.et.challengeCounts = {};
+    if (!player.et.lab) player.et.lab = {};
+    player.et.lab.lp = sanitizeDec(player.et.lab.lp, 0);
+    player.et.lab.rp = sanitizeDec(player.et.lab.rp, 0);
+    player.et.lab.add = sanitizeDec(player.et.lab.add, 0);
+    player.et.lab.factor = sanitizeDec(player.et.lab.factor, 1);
+    if (player.et.lab.factor.lt(1)) player.et.lab.factor = new Decimal(1);
+    player.et.lab.exponent = sanitizeDec(player.et.lab.exponent, 1);
+    if (player.et.lab.exponent.lt(1)) player.et.lab.exponent = new Decimal(1);
+    player.et.sn = sanitizeDec(player.et.sn, 0);
+    if (!player.et.buyables) player.et.buyables = {};
+    for (let id of [11, 12, 13]) {
+        player.et.buyables[id] = sanitizeDec(player.et.buyables[id], 0);
+    }
+    if (!Array.isArray(player.et.upgrades)) player.et.upgrades = [];
+}
+function canEternity() {
+    ensureInfinityData();
+    return player.inf && player.inf.points && player.inf.points.gte("1.8e308");
+}
+
+function getEternityGain() {
+    ensureInfinityData();
+    if (!player.inf.points || player.inf.points.lt("1.8e308")) return new Decimal(0);
+    let ip = player.inf.points;
+    let lgs = ip.add(1).log10();
+    let exp = lgs.div(308.25).sub(1);
+    let ep = new Decimal(10).pow(exp);
+    return sanitizeDec(ep, 0);
+}
+// ===== 永恒加成（按永恒次数 etr 计算） =====
+function getEternityMultBonus(etr) {
+    let e = sanitizeDec(etr, 0);
+    if (e.lt(20)) return e.add(1);
+    return new Decimal(21).mul(e.add(1).div(21).pow(0.1));
+}
+
+function getEternityInfBonus(etr) {
+    let e = sanitizeDec(etr, 0);
+    if (e.lt(20)) return e.pow(1.2).add(1);
+    let base = new Decimal(21).pow(1.5);
+    return base.mul(e.pow(1.2).add(1).div(base).pow(0.1));
+}
+
+function getEternityGPBonus(etr) {
+    let e = sanitizeDec(etr, 0);
+    if (e.lt(20)) return e.add(1).pow(1.1);
+    let base = new Decimal(21).pow(1.3);
+    return base.mul(e.pow(1.1).add(1).div(base).pow(0.1));
+}
+
+function getEternityStardustBonus(etr) {
+    let e = sanitizeDec(etr, 0);
+    if (e.lt(10)) return new Decimal(10).pow(e);
+    return e.pow(10);
+}
+
+function getCurrentEtr() {
+    return (player.et && player.et.etr) ? sanitizeDec(player.et.etr, 0) : new Decimal(0);
+}
+
+function doEternityReset(force) {
+    ensureEternityData();
+    if (!force && !canEternity()) return;
+    
+    // 只有正常永恒重置才给予奖励；force（重置升级按钮触发）不给 ep/etr
+    if (!force) {
+        let gain = getEternityGain();
+        player.et.points = player.et.points.add(gain);
+        player.et.etr = player.et.etr.add(1);
+    }
+    
+    // 保留无限升级 11/21/31（自动化相关）
+    if (player.inf && Array.isArray(player.inf.upgrades)) {
+        player.inf.upgrades = player.inf.upgrades.filter(id => id === 11 || id === 21 || id === 31);
+    }
+    
+    // 重置无限点数、无限次数
+    player.inf.points = new Decimal(0);
+    player.inf.infinity = new Decimal(0);
+    player.inf.lastIPGain = new Decimal(0);
+    player.inf.activeChallenge = null;
+    player.inf.lastActiveChallenge = null;
+    
+    // 重置已购买的各种生成器
+    for (let i = 0; i < 10; i++) {
+        let id = [11, 12, 13, 14, 15, 21, 22, 23, 24, 25][i];
+        player.inf.generators[id] = new Decimal(0);
+        player.inf.gens[id] = new Decimal(0);
+    }
+    
+    // 重置 gp、ge
+    player.inf.gp = new Decimal(0);
+    player.inf.ge = new Decimal(0.666);
+    
+    // 重置无限挑战完成状态
+    player.inf.challenges = {};
+    player.inf.challenge_broken = false;
+    
+    // 重置星星和所有星星购买项
+    player.inf.stars = new Decimal(0);
+    player.inf.stardust = new Decimal(0);
+    for (let id of [31, 32, 33, 41, 42, 51, 52]) {
+        player.inf.buyables[id] = new Decimal(0);
+    }
+    
+    // 重置递进器
+    if (player.prog) {
+        player.prog.points = new Decimal(1);
+        player.prog.cores = new Decimal(0);
+        player.prog.buyables = { 11: new Decimal(0), 12: new Decimal(0), 13: new Decimal(0) };
+    }
+    
+    // 重置 Infinity 所重置的内容
+    hardResetAll();
+}
+// ===== 永恒挑战（使用 TMT 原生挑战系统） =====
+var ETERNITY_CHALLENGE_REWARD_MAP = {
+    11: [3, 5, 10, 20, 40]
+};
+var ETERNITY_CHALLENGE_PENALTY_MAP = {
+    11: [20, 128, 512, 2000, 7500]
+};
+
+function getEternityChallengeCount(id) {
+    if (!player.et || !player.et.challengeCounts) return 0;
+    return Number(player.et.challengeCounts[id] || 0);
+}
+
+function getEternityChallengesCompletedCount() {
+    let count = 0;
+    for (let id in ETERNITY_CHALLENGE_REWARD_MAP) {
+        count += getEternityChallengeCount(parseInt(id));
+    }
+    return count;
+}
+
+function getEternityChallengeRewardMult() {
+    let mult = new Decimal(1);
+    for (let id in ETERNITY_CHALLENGE_REWARD_MAP) {
+        let count = getEternityChallengeCount(parseInt(id));
+        let rewards = ETERNITY_CHALLENGE_REWARD_MAP[id];
+        if (count > 0 && count <= rewards.length) {
+            mult = mult.mul(rewards[count - 1]);
+        }
+    }
+    return sanitizeDec(mult, 1);
+}
+
+function getEternityChallengePenalty() {
+    if (typeof inChallenge !== 'function') return new Decimal(1);
+    for (let id in ETERNITY_CHALLENGE_PENALTY_MAP) {
+        if (inChallenge('et', parseInt(id))) {
+            let count = getEternityChallengeCount(parseInt(id));
+            let penalties = ETERNITY_CHALLENGE_PENALTY_MAP[id];
+            let level = Math.min(count, penalties.length - 1);
+            return new Decimal(penalties[level] || 1);
+        }
+    }
+    return new Decimal(1);
+}
+
+function getEternityChallengeProductionMult() {
+    let reward = getEternityChallengeRewardMult();
+    let penalty = getEternityChallengePenalty();
+    let res = reward.div(penalty);
+    if (res.isNaN() || !res.isFinite() || res.lte(0)) return new Decimal(1);
+    return res;
+}
+
+function resetForEternityChallenge() {
+    ensureEternityData();
+    ensureInfinityData();
+    
+    // 保留无限升级 11/21/31
+    if (player.inf && Array.isArray(player.inf.upgrades)) {
+        player.inf.upgrades = player.inf.upgrades.filter(id => id === 11 || id === 21 || id === 31);
+    }
+    
+    player.inf.points = new Decimal(0);
+    player.inf.infinity = new Decimal(0);
+    player.inf.lastIPGain = new Decimal(0);
+    player.inf.activeChallenge = null;
+    player.inf.lastActiveChallenge = null;
+    
+    for (let i = 0; i < 10; i++) {
+        let id = [11, 12, 13, 14, 15, 21, 22, 23, 24, 25][i];
+        player.inf.generators[id] = new Decimal(0);
+        player.inf.gens[id] = new Decimal(0);
+    }
+    
+    player.inf.gp = new Decimal(0);
+    player.inf.ge = new Decimal(0.666);
+    player.inf.challenges = {};
+    player.inf.challenge_broken = false;
+    
+    player.inf.stars = new Decimal(0);
+    player.inf.stardust = new Decimal(0);
+    for (let id of [31, 32, 33, 41, 42, 51, 52]) {
+        player.inf.buyables[id] = new Decimal(0);
+    }
+    
+    hardResetAll();
+    // 注意：这里不重置 player.prog（递进器）和 player.et（永恒数据）
 }
 
 // ===== 乘数系统 =====
@@ -403,37 +675,32 @@ function _setBuyLvl(id, v){
     if (!player.p.buyables) player.p.buyables = {};
     player.p.buyables[id] = new Decimal(v);
 }
-
+function getEffectiveGP() {
+    return softCapGP(sanitizeDec(player.inf && player.inf.gp, 0));
+}
 // ===== gp 软上限 =====
 function softCapGP(gp) {
     if (!(gp instanceof Decimal) || gp.isNaN() || !gp.isFinite()) return new Decimal(0);
     if (gp.lt(1)) return gp.max(0);
-    if (gp.lte("1e1000")) return gp;
-    let lgs = gp.log10();
-    let excess = lgs.sub(1000).max(0);
-    return new Decimal(10).pow(new Decimal(1000).add(excess.add(1).log10()));
+    return gp;
 }
 
 function getGPMult(gp, ge) {
-    gp = softCapGP(sanitizeDec(gp, 0));
+    gp = sanitizeDec(gp, 0);
     if (gp.lt(1)) gp = new Decimal(1);
     let val = gp.pow(ge);
-    if (!(val instanceof Decimal) || val.isNaN() || !val.isFinite()) return new Decimal("1e1000");
-    if (val.lt(1)) return new Decimal(1);
-    if (val.gt("1e1000")) {
-        // 真正压缩：10^(1000 + log10(log10(val) - 1000 + 1))
-        let lgs = val.log10();
-        let excess = lgs.sub(1000).max(0);
-        let capped = new Decimal(10).pow(new Decimal(1000).add(excess.add(1).log10()));
-        return sanitizeDec(capped, 1);
+    if (!(val instanceof Decimal) || val.isNaN() || !val.isFinite()) {
+        // 防爆：极端溢出的兜底（不构成软上限，正常游戏不会碰到）
+        return new Decimal(10).pow(new Decimal("1e308"));
     }
-    return sanitizeDec(val, 1);
+    if (val.lt(1)) return new Decimal(1);
+    return val;
 }
 
 // 计算有效生成器指数（含 u35、u82、u85）
 function getEffectiveGE() {
     ensureInfinityData();
-let gp = softCapGP(sanitizeDec(player.inf.gp, 0));
+    let gp = softCapGP(sanitizeDec(player.inf.gp, 0));
     let ge = sanitizeDec(player.inf.ge, 0.666);
     let upgs = player.inf.upgrades || [];
     if (upgs.includes(35)) ge = ge.add(0.08);
@@ -444,7 +711,7 @@ let gp = softCapGP(sanitizeDec(player.inf.gp, 0));
         if (bonus.gt(16.38)) bonus = new Decimal(16.38);
         ge = ge.add(bonus);
     }
-        // 递进核心：生成器指数加成
+    // 递进核心：生成器指数加成
     ge = ge.add(getProgCoreGEBonus());
     return sanitizeDec(ge, 0.666);
 }
@@ -506,7 +773,20 @@ function getMultiplierGain(key){
     if (typeof hasAchievement === 'function' && hasAchievement('ach', 76)) {
         gain = gain.mul(2);
     }
-
+    // 永恒加成：乘数获取 × 工厂效率（同一公式，两项都生效）
+    if (typeof getEternityMultBonus === 'function') {
+        let eb = getEternityMultBonus(getCurrentEtr());
+        gain = gain.mul(eb).mul(eb);
+    }
+    // 永恒升级14/15：生产效率（生产速度）
+    if (player.et && Array.isArray(player.et.upgrades)) {
+        if (player.et.upgrades.includes(14)) gain = gain.mul(1.4);
+        if (player.et.upgrades.includes(15)) gain = gain.mul(2.5);
+    }
+    // 永恒挑战：永久奖励 / 当前惩罚
+    if (typeof getEternityChallengeProductionMult === 'function') {
+        gain = gain.mul(getEternityChallengeProductionMult());
+    }
     return sanitizeDec(gain, 0);
 }
 
@@ -600,6 +880,14 @@ function getGeneralExponent() {
             }
             base = base.mul(mult);
         }
+    }
+    // 永恒升级12：通用指数 +0.02
+    if (player.et && Array.isArray(player.et.upgrades) && player.et.upgrades.includes(12)) {
+        base = base.add(0.02);
+    }
+    // 永恒升级13：通用指数 +0.03
+    if (player.et && Array.isArray(player.et.upgrades) && player.et.upgrades.includes(13)) {
+        base = base.add(0.03);
     }
     return sanitizeDec(base, 1);
 }
@@ -874,6 +1162,10 @@ function getAscensionExpGain(){
             res = res.pow(u74exp);
         }
     }
+    // 永恒加成：晋升经验
+    if (typeof getEternityMultBonus === 'function') {
+        res = res.mul(getEternityMultBonus(getCurrentEtr()));
+    }
     return sanitizeDec(res, 0);
 }
 
@@ -916,7 +1208,9 @@ function ensureInfinityData() {
     if (!player.inf) player.inf = {};
     player.inf.points = sanitizeDec(player.inf.points, 0);
     player.inf.infinity = sanitizeDec(player.inf.infinity, 0);
-player.inf.gp = softCapGP(sanitizeDec(player.inf.gp, 0));
+    // 🛡️ 存储的 gp 不再每 tick 压回 1e1000，只在极高处防 Infinity；效果软上限由 softCapGP / getEffectiveGP 负责
+    player.inf.gp = sanitizeDec(player.inf.gp, 0);
+    if (player.inf.gp.gt("1e1000000000")) player.inf.gp = new Decimal("1e1000000000");
     player.inf.ge = sanitizeDec(player.inf.ge, 0.666);
     player.inf.stars = sanitizeDec(player.inf.stars, 0);
     player.inf.stardust = sanitizeDec(player.inf.stardust, 0);
@@ -1009,12 +1303,22 @@ function getInfinityIP(pts) {
     if (typeof hasAchievement === 'function' && hasAchievement('ach', 103)) {
         ipGain = ipGain.pow(1.05);
     }
-        // 递进核心：每个核心 IP 获取 ×10（在指数奖励之后生效）
+    // 递进核心：每个核心 IP 获取 ×10（永恒里程碑 ms3 后 ×20）
     if (typeof getProgCores === 'function') {
         let cores = getProgCores();
         if (cores.gt(0)) {
-            ipGain = ipGain.mul(new Decimal(10).pow(cores));
+            let perCore = (typeof hasMilestone === 'function' && hasMilestone('et', 3)) ? 20 : 10;
+            ipGain = ipGain.mul(new Decimal(perCore).pow(cores));
         }
+    }
+    // 永恒升级11：永恒次数加成 IP 获取，max(1, etr)
+    if (player.et && Array.isArray(player.et.upgrades) && player.et.upgrades.includes(11)) {
+        let etr = sanitizeDec(player.et.etr, 0).max(1);
+        ipGain = ipGain.mul(etr);
+    }
+    // 26-Chri 版本福利：IP 获取 ×2
+    if (typeof VERSION !== 'undefined' && VERSION.num === "1.006") {
+        ipGain = ipGain.mul(2);
     }
     // IP 硬上限 1.8e308
     if (ipGain.gt("1.8e308")) ipGain = new Decimal("1.8e308"); return sanitizeDec(ipGain, 0);
@@ -1052,13 +1356,17 @@ function getInfinityGain() {
     if (typeof hasAchievement === 'function' && hasAchievement('minigame1', 42)) {
         infGain = infGain.mul(1.6);
     }
-        // u104：IP 加成无限获取，公式 1 + (lg(ip+1))^0.5
+    // u104：IP 加成无限获取，公式 1 + (lg(ip+1))^0.5
     if (player.inf.upgrades && player.inf.upgrades.includes(104)) {
         let ip = sanitizeDec(player.inf.points, 0);
         let mult = new Decimal(1).add(ip.add(1).log10().pow(0.5));
         if (mult.gt(0) && !mult.isNaN() && mult.isFinite()) {
             infGain = infGain.mul(mult);
         }
+    }
+    // 永恒加成：无限获取（仅无限次数，不含 IP）
+    if (typeof getEternityInfBonus === 'function') {
+        infGain = infGain.mul(getEternityInfBonus(getCurrentEtr()));
     }
     return sanitizeDec(infGain, 0);
 }
@@ -1173,9 +1481,9 @@ function getMultiplierDisplay(){
     }
 
     s += `<div class="overlayThing" style="color:${progressColor}; margin-top: 4px;">${progressStr}</div>`
+    s += `<div class="overlayThing" style="color:#ff66dd; margin-top: 2px;">26-Chri版本福利：IP获取×2</div>`
     return s
 }
-
 function getMultiplierList() {
     ensureMultiplierData()
     let s = '<div class="overlayThing">'
@@ -1213,7 +1521,9 @@ function getPointGen() {
     let gain = getScoreGain();
     if (inChallenge('inf', 23)) gain = gain.div(5);
     if (!player.inf || !player.inf.challenge_broken) {
-        if (player.points && player.points.gte(MAX_POINTS)) return new Decimal(0);
+        if (!(player.et && player.et.activeChallenge)) {
+            if (player.points && player.points.gte(MAX_POINTS)) return new Decimal(0);
+        }
     }
     if (!(gain instanceof Decimal) || gain.isNaN() || !gain.isFinite()) return new Decimal(0);
     return gain;
@@ -1239,6 +1549,10 @@ function displayThingsRes() {
     if (typeof getProgCores === 'function' && getProgCores().gt(0)) {
         s += ' ｜递进核心：' + formatWhole(getProgCores());
     }
+    if (player.et && player.et.etr && player.et.etr.gte(1)) {
+        s += '<br>永恒点数：' + format(player.et.points) + ' ｜永恒：' + formatWhole(player.et.etr);
+    }
+    s += '<br>版本：' + (typeof VERSION !== 'undefined' ? VERSION.name : '') + ' (' + (typeof VERSION !== 'undefined' ? VERSION.num : '') + ')';
     return s
 }
 
