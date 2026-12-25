@@ -37,6 +37,16 @@ addLayer("ach", {
             requirementDescription: "完成成就 54",
             effectDescription: "离线时间存储上限变为 2 小时",
             done() { return hasAchievement('ach', 85) }
+        },
+        4: {
+            requirementDescription: "获得成就 69",
+            effectDescription: "永恒的尽头是什么...达成成就69后可使游戏速度+15x",
+            done() { return hasAchievement('ach', 106) }
+        },
+        102: {
+            requirementDescription: "获得成就 69",
+            effectDescription: "离线时间存储上限变为 3 小时",
+            done() { return hasAchievement('ach', 106) }
         }
     },
     clickables: {
@@ -59,11 +69,16 @@ addLayer("ach", {
             title() { return "加速 III (+5x)<br>" + (player.ach.ms?.ms2 ? "已开启" : "已关闭"); },
             canClick() { return hasAchievement('ach', 47); },
             onClick() { if (!player.ach.ms) player.ach.ms = {}; player.ach.ms.ms2 = !player.ach.ms.ms2; }
-        }, 
+        },
         15: {
             title() { return "加速 IV (+10x)<br>" + (player.ach.ms?.ms3 ? "已开启" : "已关闭"); },
             canClick() { return hasAchievement('ach', 85); },
             onClick() { if (!player.ach.ms) player.ach.ms = {}; player.ach.ms.ms3 = !player.ach.ms.ms3; }
+        },
+        16: {
+            title() { return "加速 VI (+15x)<br>" + (player.ach.ms?.ms4 ? "已开启" : "已关闭"); },
+            canClick() { return hasAchievement('ach', 106); },
+            onClick() { if (!player.ach.ms) player.ach.ms = {}; player.ach.ms.ms4 = !player.ach.ms.ms4; }
         }
     },
     update(diff) {
@@ -74,13 +89,14 @@ addLayer("ach", {
         if (player.ach.ms.ms1_3) bonus += 3;
         if (player.ach.ms.ms2) bonus += 5;
         if (player.ach.ms.ms3) bonus += 10;
+        if (player.ach.ms.ms4) bonus += 15;
         player.devSpeed = 1 + bonus;
     },
     microtabs: {
         main: {
             "成就": {
                 content: [
-                                        ["display-text", function() {
+                    ["display-text", function() {
                         let achConfig = layers.ach.achievements;
                         let achIds = Object.keys(achConfig).filter(k => !isNaN(k));
                         let total = achIds.length;
@@ -92,16 +108,17 @@ addLayer("ach", {
             },
             "变速里程碑": {
                 content: [
-                    ["milestones", [0, 1, 2, 3]],
+                    ["milestones", [0, 1, 2, 3, 4]],
                     ["display-text", "<br><div style='color:#aaa;'>点击下方原版按钮切换速度加成</div>"],
                     ["row", [["clickable", 11]]],
                     ["row", [["clickable", 12], ["clickable", 13]]],
-                    ["row", [["clickable", 14], ["clickable", 15]]]
+                    ["row", [["clickable", 14], ["clickable", 15]]],
+                    ["row", [["clickable", 16]]]
                 ]
             },
             "离线里程碑": {
                 content: [
-                    ["milestones", [100, 101]]
+                    ["milestones", [100, 101, 102]]
                 ]
             }
         }
@@ -175,8 +192,13 @@ addLayer("ach", {
         102: { name: "65.半程无限", tooltip: "获得 1.34e154 IP", done() { return player.inf && player.inf.points.gte("1.34e154") }, unlocked: () => true },
         103: { name: "66.疑似复制器", tooltip: "递进能量达到 1e9<br><br>奖励：IP 获取 ^1.05", done() { return player.prog && player.prog.points.gte("1e9") }, unlocked: () => true },
         104: { name: "67.你不用担心它会被重置", tooltip: "获得 1 递进核心<br><br>奖励：IP 获取 ×67（在指数前生效）", done() { return player.prog && player.prog.cores.gte(1) }, unlocked: () => true },
-                105: { name: "68.快结束了吗", tooltip: "获得 6 递进核心", done() { return player.prog && player.prog.cores.gte(6) }, unlocked: () => true },
-            106: { name: "69.永恒......", tooltip: "达到 1.8e308 IP", done() { return player.inf && player.inf.points.gte("1.8e308") }, unlocked: () => true },
+        105: { name: "68.快结束了吗", tooltip: "获得 6 递进核心", done() { return player.prog && player.prog.cores.gte(6) }, unlocked: () => true },
+        106: { name: "69.永恒......", tooltip: "达到 1.8e308 IP", done() { return player.inf && player.inf.points.gte("1.8e308") }, unlocked: () => true },
+        107: { name: "70.双倍永恒", tooltip: "达到 2 次永恒", done() { return player.et && player.et.etr && player.et.etr.gte(2) }, unlocked: () => true },
+        111: { name: "71.永恒升级", tooltip: "购买一个永恒升级", done() { return player.et && player.et.upgrades && player.et.upgrades.length >= 1; }, unlocked: () => true },
+        112: { name: "72.四边形", tooltip: "达到 4 次永恒", done() { return player.et && player.et.etr && player.et.etr.gte(4) }, unlocked: () => true },
+        113: { name: "73.永恒挑战", tooltip: "解锁永恒挑战", done() { return typeof hasMilestone === 'function' && hasMilestone('et', 4); }, unlocked: () => true },
+        114: { name: "74.十万指数！", tooltip: "点数达到 1e100000", done() { return player.points.gte("1e100000"); }, unlocked: () => true },
     },
     tabFormat: [
         ["display-text", function() { return getPointsDisplay() }],
@@ -197,7 +219,7 @@ addLayer("基础", {
     type: "none",
     tooltip(){return false},
     layerShown(){return layerDisplayTotal(['p', 'pt'])},
-	tabFormat: [["display-text", function() { return getPointsDisplay() }]],
+    tabFormat: [["display-text", function() { return getPointsDisplay() }]],
 })
 
 addLayer("auto", {
@@ -211,7 +233,9 @@ addLayer("auto", {
         unlocked: true, points: new Decimal(0),
         11: false, 12: false, 13: false, 14: false, 15: false,
         21: false, 22: false, 23: false, 24: false, 25: false,
-        31: false, 32: false
+                31: false, 32: false, 33: false, 
+            41: false, 42: false, 43: false, 44: false, 45: false,
+            51: false, 52: false, 53: false, 54: false, 55: false
     }},
     layerShown() { return hasUpgrade('inf', 11); }, 
     update(diff) {
@@ -252,6 +276,41 @@ addLayer("auto", {
                     if (inIC1 && (i === 2 || i === 4)) continue;
                     let lvl = getPrmLvl(i);
                     if (maxLvl.gt(lvl)) player.prm.buyables[i] = maxLvl;
+                }
+            }
+        }
+        // 永恒里程碑 11：自动购买无限升级
+        if (typeof hasMilestone === 'function' && hasMilestone('et', 11)) {
+            if (player.auto && player.auto[33]) {
+                let infUpgradeList = [11, 12, 13, 14, 15, 21, 22, 23, 24, 25, 31, 32, 33, 34, 35, 41, 42, 43, 44, 45, 51, 52, 53, 54, 55, 61, 62, 63, 64, 65, 71, 72, 73, 74, 75, 81, 82, 83, 84, 85, 91, 92, 93, 94, 95, 101, 102, 103, 104, 105];
+                for (let id of infUpgradeList) {
+                    if (hasUpgrade('inf', id)) continue;
+                    let u = layers.inf.upgrades[id];
+                    if (!u) continue;
+                    if (u.unlocked && !u.unlocked()) continue;
+                    if (canAffordUpgrade('inf', id)) {
+                        buyUpgrade('inf', id);
+                    }
+                }
+            }
+        }
+                // 永恒里程碑 5：按按钮自动购买对应无限生成器（不消耗 IP）
+        if (typeof hasMilestone === 'function' && hasMilestone('et', 5)) {
+            let genButtonMap = [
+                { btn: 41, pid: 11 }, { btn: 42, pid: 12 }, { btn: 43, pid: 13 }, { btn: 44, pid: 14 }, { btn: 45, pid: 15 },
+                { btn: 51, pid: 21 }, { btn: 52, pid: 22 }, { btn: 53, pid: 23 }, { btn: 54, pid: 24 }, { btn: 55, pid: 25 }
+            ];
+            ensureInfinityData();
+            for (let entry of genButtonMap) {
+                if (!player.auto[entry.btn]) continue;
+                let pid = entry.pid;
+                let lvl = sanitizeDec(player.inf.generators[pid], 0);
+                let price = getInfBuyablePrice(pid, lvl);
+                if (player.inf.points && !player.inf.points.isNaN() && player.inf.points.isFinite() && player.inf.points.gte(price)) {
+                    // 不扣 IP，仅加等级与数量
+                    player.inf.generators[pid] = lvl.add(1);
+                    let curGens = sanitizeDec(player.inf.gens[pid], 0);
+                    player.inf.gens[pid] = curGens.add(1);
                 }
             }
         }
@@ -342,7 +401,95 @@ addLayer("auto", {
             canClick() { return true; },
             onClick() { player.auto[32] = !player.auto[32]; },
             style() { return { "width": "150px", "height": "60px", "font-size": "14px", "color": "#fefefe", "background-color": "#1a1a1a", "border": "2px solid #555", "border-radius": "8px" }; }
-        }
+        },
+        33: {
+            title() { return "自动购买无限升级"; },
+            display() { return `已${player.auto[33] ? "<span style='color:#7fff7f;'>开启</span>" : "<span style='color:#ff7f7f;'>关闭</span>"}`; },
+            unlocked() { return hasMilestone('et', 11); },
+            canClick() { return true; },
+            onClick() { player.auto[33] = !player.auto[33]; },
+            style() { return { "width": "150px", "height": "60px", "font-size": "14px", "color": "#fefefe", "background-color": "#1a1a1a", "border": "2px solid #555", "border-radius": "8px" }; }
+        },
+                41: {
+                title() { return "自动购买 g1"; },
+                display() { return `自动购买 g1<br>已${player.auto[41] ? "<span style='color:#7fff7f;'>开启</span>" : "<span style='color:#ff7f7f;'>关闭</span>"}`; },
+                unlocked() { return hasMilestone('et', 5); },
+                canClick() { return true; },
+                onClick() { player.auto[41] = !player.auto[41]; },
+                style() { return { "width": "150px", "height": "60px", "font-size": "13px", "color": "#fefefe", "background-color": "#1a1a1a", "border": "2px solid #555", "border-radius": "8px" }; }
+            },
+            42: {
+                title() { return "自动购买 g2"; },
+                display() { return `自动购买 g2<br>已${player.auto[42] ? "<span style='color:#7fff7f;'>开启</span>" : "<span style='color:#ff7f7f;'>关闭</span>"}`; },
+                unlocked() { return hasMilestone('et', 5); },
+                canClick() { return true; },
+                onClick() { player.auto[42] = !player.auto[42]; },
+                style() { return { "width": "150px", "height": "60px", "font-size": "13px", "color": "#fefefe", "background-color": "#1a1a1a", "border": "2px solid #555", "border-radius": "8px" }; }
+            },
+            43: {
+                title() { return "自动购买 g3"; },
+                display() { return `自动购买 g3<br>已${player.auto[43] ? "<span style='color:#7fff7f;'>开启</span>" : "<span style='color:#ff7f7f;'>关闭</span>"}`; },
+                unlocked() { return hasMilestone('et', 5); },
+                canClick() { return true; },
+                onClick() { player.auto[43] = !player.auto[43]; },
+                style() { return { "width": "150px", "height": "60px", "font-size": "13px", "color": "#fefefe", "background-color": "#1a1a1a", "border": "2px solid #555", "border-radius": "8px" }; }
+            },
+            44: {
+                title() { return "自动购买 g4"; },
+                display() { return `自动购买 g4<br>已${player.auto[44] ? "<span style='color:#7fff7f;'>开启</span>" : "<span style='color:#ff7f7f;'>关闭</span>"}`; },
+                unlocked() { return hasMilestone('et', 5); },
+                canClick() { return true; },
+                onClick() { player.auto[44] = !player.auto[44]; },
+                style() { return { "width": "150px", "height": "60px", "font-size": "13px", "color": "#fefefe", "background-color": "#1a1a1a", "border": "2px solid #555", "border-radius": "8px" }; }
+            },
+            45: {
+                title() { return "自动购买 g5"; },
+                display() { return `自动购买 g5<br>已${player.auto[45] ? "<span style='color:#7fff7f;'>开启</span>" : "<span style='color:#ff7f7f;'>关闭</span>"}`; },
+                unlocked() { return hasMilestone('et', 5); },
+                canClick() { return true; },
+                onClick() { player.auto[45] = !player.auto[45]; },
+                style() { return { "width": "150px", "height": "60px", "font-size": "13px", "color": "#fefefe", "background-color": "#1a1a1a", "border": "2px solid #555", "border-radius": "8px" }; }
+            },
+            51: {
+                title() { return "自动购买 g6"; },
+                display() { return `自动购买 g6<br>已${player.auto[51] ? "<span style='color:#7fff7f;'>开启</span>" : "<span style='color:#ff7f7f;'>关闭</span>"}`; },
+                unlocked() { return hasMilestone('et', 5); },
+                canClick() { return true; },
+                onClick() { player.auto[51] = !player.auto[51]; },
+                style() { return { "width": "150px", "height": "60px", "font-size": "13px", "color": "#fefefe", "background-color": "#1a1a1a", "border": "2px solid #555", "border-radius": "8px" }; }
+            },
+            52: {
+                title() { return "自动购买 g7"; },
+                display() { return `自动购买 g7<br>已${player.auto[52] ? "<span style='color:#7fff7f;'>开启</span>" : "<span style='color:#ff7f7f;'>关闭</span>"}`; },
+                unlocked() { return hasMilestone('et', 5); },
+                canClick() { return true; },
+                onClick() { player.auto[52] = !player.auto[52]; },
+                style() { return { "width": "150px", "height": "60px", "font-size": "13px", "color": "#fefefe", "background-color": "#1a1a1a", "border": "2px solid #555", "border-radius": "8px" }; }
+            },
+            53: {
+                title() { return "自动购买 g8"; },
+                display() { return `自动购买 g8<br>已${player.auto[53] ? "<span style='color:#7fff7f;'>开启</span>" : "<span style='color:#ff7f7f;'>关闭</span>"}`; },
+                unlocked() { return hasMilestone('et', 5); },
+                canClick() { return true; },
+                onClick() { player.auto[53] = !player.auto[53]; },
+                style() { return { "width": "150px", "height": "60px", "font-size": "13px", "color": "#fefefe", "background-color": "#1a1a1a", "border": "2px solid #555", "border-radius": "8px" }; }
+            },
+            54: {
+                title() { return "自动购买 g9"; },
+                display() { return `自动购买 g9<br>已${player.auto[54] ? "<span style='color:#7fff7f;'>开启</span>" : "<span style='color:#ff7f7f;'>关闭</span>"}`; },
+                unlocked() { return hasMilestone('et', 5); },
+                canClick() { return true; },
+                onClick() { player.auto[54] = !player.auto[54]; },
+                style() { return { "width": "150px", "height": "60px", "font-size": "13px", "color": "#fefefe", "background-color": "#1a1a1a", "border": "2px solid #555", "border-radius": "8px" }; }
+            },
+            55: {
+                title() { return "自动购买 g10"; },
+                display() { return `自动购买 g10<br>已${player.auto[55] ? "<span style='color:#7fff7f;'>开启</span>" : "<span style='color:#ff7f7f;'>关闭</span>"}`; },
+                unlocked() { return hasMilestone('et', 5); },
+                canClick() { return true; },
+                onClick() { player.auto[55] = !player.auto[55]; },
+                style() { return { "width": "150px", "height": "60px", "font-size": "13px", "color": "#fefefe", "background-color": "#1a1a1a", "border": "2px solid #555", "border-radius": "8px" }; }
+            },
     },
     tabFormat: [
         ["display-text", function() { return getPointsDisplay() }],
@@ -350,7 +497,9 @@ addLayer("auto", {
         ["row", [["clickable", 11], ["clickable", 12], ["clickable", 13], ["clickable", 14], ["clickable", 15]]],
         ["row", [["clickable", 21], ["clickable", 22], ["clickable", 23], ["clickable", 24], ["clickable", 25]]],
         ["display-text", "<br>"],
-        ["row", [["clickable", 31], ["clickable", 32]]]
+                ["row", [["clickable", 31], ["clickable", 32], ["clickable", 33]]],
+        ["row", [["clickable", 41], ["clickable", 42], ["clickable", 43], ["clickable", 44], ["clickable", 45]]],
+        ["row", [["clickable", 51], ["clickable", 52], ["clickable", 53], ["clickable", 54], ["clickable", 55]]]
     ]
 })
 
@@ -366,7 +515,7 @@ addLayer("infsmall", {
     color: "#fefefe",
     type: "none",
     tooltip(){return false},
-    layerShown(){ return hasAchievement('ach', 47); },
+    layerShown(){ return hasAchievement('ach', 47) || hasMilestone('et', 1); },
     tabFormat: []
 })
 
@@ -471,9 +620,11 @@ addLayer("p", {
             player.points = new Decimal(0);
         }
         multiplierProduction(diff);
-        if (!player.inf || !player.inf.challenge_broken) {
-            if (player.points && player.points.gt(MAX_POINTS)) {
-                player.points = new Decimal(MAX_POINTS);
+                if (!player.inf || !player.inf.challenge_broken) {
+            if (!(player.et && player.et.activeChallenge)) {
+                if (player.points && player.points.gt(MAX_POINTS)) {
+                    player.points = new Decimal(MAX_POINTS);
+                }
             }
         }
         ensureInfinityData();
@@ -499,17 +650,17 @@ addLayer("p", {
             }
         }
     },
-        tabFormat: [
+    tabFormat: [
         ["display-text", function() { return getPointsDisplay() }],
         ["display-text", function() { return getMultiplierList() }],
         "buyables",
         ["clickable", 11],
-                                        ["display-text", function() {
+                ["display-text", function() {
             let s = '<div style="margin-top: 20px; font-size: 20px;">当前各工厂每级价格倍率：</div>';
             s += '<div style="display:flex; flex-wrap:wrap; gap:10px 18px; margin-top: 10px; justify-content:center;">';
             s += multiplierOrder.map(k => {
                 let c = multiplierColors[k];
-                let mult = getActualBaseMult(k); // 每级价格倍率 m（含等级成长+各类修正）
+                let mult = getActualBaseMult(k);
                 let displayNum = Number(mult.toString()).toFixed(5);
                 return `<div style="white-space:nowrap;">
                     ${multiplierNames[k]}：
@@ -518,6 +669,13 @@ addLayer("p", {
             }).join('');
             s += '</div>';
             return s;
+        }],
+        ["display-text", function() {
+            return `<div style="margin-top: 24px; font-size: 14px; color: #aaaaaa; line-height: 1.8; text-align: center;">
+                欢迎游玩乘数增量页！本提示于 26-Chri（v1.006）版本加入<br>
+                长按购买项即可快速购买，自动化的出现不会很后期<br>
+                对于浏览器游玩的玩家，请时不时导出存档，防止浏览记录清除导致丢档！
+            </div>`;
         }]
     ],
     layerShown(){return true},
@@ -717,7 +875,7 @@ for (let i = 0; i < 10; i++) {
                     if (hasAchievement('ach', 51)) eff = eff.mul(1.2);
                     if (hasAchievement('ach', 57)) eff = eff.mul(1.2);
                     if (player.inf.upgrades.includes(23)) eff = eff.mul(5);
-                    if (player.inf.upgrades.includes(24)) eff = eff.mul(sanitizeDec(player.inf.gp, 0).add(10).log10());
+                    if (player.inf.upgrades.includes(24)) eff = eff.mul(getEffectiveGP().add(10).log10());
                     if (player.inf.upgrades.includes(32)) eff = eff.mul(new Decimal(1.5).mul(sanitizeDec(player.inf.points, 0).add(10).log10()));
                     if (player.inf.upgrades.includes(42)) {
                         let challCount = getChallengesCompleted();
@@ -766,10 +924,12 @@ for (let i = 0; i < 10; i++) {
                 if (typeof hasAchievement === 'function' && hasAchievement('ach', 82)) {
                     eff = eff.mul(new Decimal(1.02).pow(getAchievementsCompleted()));
                 }
-                                if (inChallenge('inf', 31)) eff = eff.mul(1.2);
+                if (inChallenge('inf', 31)) eff = eff.mul(1.2);
                 if (hasChallenge('inf', 23)) eff = eff.mul(2);
                 eff = sanitizeDec(eff, 0);
-                eff = sanitizeDec(eff.mul(getStardustEffect()).mul(getProgEffect()), 0);
+                if (genIndex === 1 && typeof getEternityGPBonus === 'function') {
+                    eff = sanitizeDec(eff.mul(getEternityGPBonus(getCurrentEtr())), 0);
+                }
                 effStr = `<div>每秒产出：<h2 style="color: #00ff00; display: inline; margin: 0; text-shadow: 0px 0px 5px #00ff00;">${format(eff)}</h2> ${genIndex === 1 ? 'GP' : 'g' + (genIndex-1)}</div>`;
             }
 
@@ -784,16 +944,27 @@ for (let i = 0; i < 10; i++) {
             let price = getInfBuyablePrice(pid, lvl);
             return player.inf.points && !player.inf.points.isNaN() && player.inf.points.isFinite() && player.inf.points.gte(price);
         },
-        buy() {
+                buy() {
             ensureInfinityData();
             let lvl = sanitizeDec(player.inf.generators[pid], 0);
             let price = getInfBuyablePrice(pid, lvl);
             if (!player.inf.points || player.inf.points.isNaN() || !player.inf.points.isFinite()) return;
             if (!player.inf.points.gte(price)) return;
-            player.inf.points = player.inf.points.sub(price);
-            player.inf.generators[pid] = lvl.add(1);
+            
+            let maxBuy = (typeof hasMilestone === 'function' && hasMilestone('et', 12));
+            let maxCount = maxBuy ? 10000 : 1;
+            let count = 0;
+            
+            while (player.inf.points.gte(price) && count < maxCount) {
+                player.inf.points = player.inf.points.sub(price);
+                lvl = lvl.add(1);
+                count++;
+                price = getInfBuyablePrice(pid, lvl);
+            }
+            
+            player.inf.generators[pid] = lvl;
             let curGens = sanitizeDec(player.inf.gens[pid], 0);
-            player.inf.gens[pid] = curGens.add(1);
+            player.inf.gens[pid] = curGens.add(count);
         },
     };
 }
@@ -1029,7 +1200,7 @@ addLayer("inf", {
         generators: { 11: new Decimal(0), 12: new Decimal(0), 13: new Decimal(0), 14: new Decimal(0), 15: new Decimal(0), 21: new Decimal(0), 22: new Decimal(0), 23: new Decimal(0), 24: new Decimal(0), 25: new Decimal(0) },
         gens: { 11: new Decimal(0), 12: new Decimal(0), 13: new Decimal(0), 14: new Decimal(0), 15: new Decimal(0), 21: new Decimal(0), 22: new Decimal(0), 23: new Decimal(0), 24: new Decimal(0), 25: new Decimal(0) }
     }},
-    layerShown(){ return hasAchievement('ach', 47); },
+    layerShown(){ return hasAchievement('ach', 47) || hasMilestone('et', 1); },
     update(diff) {
         ensureInfinityData();
         let curChallenge = player.inf.activeChallenge || null;
@@ -1060,7 +1231,7 @@ addLayer("inf", {
                 if (hasAchievement('ach', 51)) eff = eff.mul(1.2);
                 if (hasAchievement('ach', 57)) eff = eff.mul(1.2);
                 if (player.inf.upgrades.includes(23)) eff = eff.mul(5);
-                if (player.inf.upgrades.includes(24)) eff = eff.mul(sanitizeDec(player.inf.gp, 0).add(10).log10());
+                if (player.inf.upgrades.includes(24)) eff = eff.mul(getEffectiveGP().add(10).log10());
                 if (player.inf.upgrades.includes(32)) eff = eff.mul(new Decimal(1.5).mul(sanitizeDec(player.inf.points, 0).add(10).log10()));
                 if (player.inf.upgrades.includes(42)) {
                     let challCount = getChallengesCompleted();
@@ -1112,11 +1283,15 @@ addLayer("inf", {
             eff = sanitizeDec(eff, 0);
             let gain = sanitizeDec(eff.mul(diff), 0);
             if (gain.lte(0)) continue;
-                let sdEff = getStardustEffect();
+            let sdEff = getStardustEffect();
             let progEff = getProgEffect();
             gain = sanitizeDec(gain.mul(sdEff).mul(progEff), 0);
             if (i === 0) {
-                player.inf.gp = softCapGP(sanitizeDec(player.inf.gp, 0).add(gain));
+                if (typeof getEternityGPBonus === 'function') {
+                    gain = gain.mul(getEternityGPBonus(getCurrentEtr()));
+                }
+                player.inf.gp = sanitizeDec(player.inf.gp, 0).add(gain);
+                if (player.inf.gp.gt("1e1000000000")) player.inf.gp = new Decimal("1e1000000000");
             } else {
                 let prevBid = genIds[i - 1];
                 player.inf.gens[prevBid] = sanitizeDec(player.inf.gens[prevBid], 0).add(gain);
@@ -1212,7 +1387,7 @@ addLayer("inf", {
             cost: new Decimal(32),
             currencyLayer: "inf", currencyInternalName: "points", currencyDisplayName: "无限点数",
             unlocked: () => hasUpgrade('inf', 23),
-            effect() { return player.inf.gp.add(10).log10(); },
+            effect() { return getEffectiveGP().add(10).log10(); },
             effectDisplay() { return `×${format(this.effect())}`; }
         },
         25: {
@@ -1561,7 +1736,7 @@ addLayer("inf", {
             currencyLayer: "inf", currencyInternalName: "points", currencyDisplayName: "无限点数",
             unlocked: () => hasUpgrade('inf', 84),
             effect() {
-                let gp = (player.inf && player.inf.gp) || new Decimal(0);
+                let gp = getEffectiveGP();
                 let gpSafe = gp.max(1);
                 let bonus = gpSafe.log10().add(1).log10().add(1).div(50).mul(1.8);
                 if (bonus.gt(16.38)) bonus = new Decimal(16.38);
@@ -1631,7 +1806,7 @@ addLayer("inf", {
             effect() { return new Decimal(1); },
             effectDisplay() { return `-${format(this.effect())}`; }
         },
-                103: {
+        103: {
             title: "降本增效II",
             description: "所有颜色工厂价格倍率 ^0.8",
             cost: new Decimal("1e120"),
@@ -1640,7 +1815,7 @@ addLayer("inf", {
             effect() { return new Decimal(0.8); },
             effectDisplay() { return `^${format(this.effect())}`; }
         },
-                104: {
+        104: {
             title: "无限大助推",
             description: "IP 加成无限获取",
             cost: new Decimal("1e130"),
@@ -1652,7 +1827,7 @@ addLayer("inf", {
             },
             effectDisplay() { return `×${format(this.effect())}`; }
         },
-                105: {
+        105: {
             title: "下一阶段",
             description: "解锁递进器层级",
             cost: new Decimal("1e145"),
@@ -1734,11 +1909,25 @@ addLayer("inf", {
                                 </div>`;
                     }],
                     ["row", [["buyable", 11], ["buyable", 12], ["buyable", 13], ["buyable", 14], ["buyable", 15]]],
-                    ["row", [["buyable", 21], ["buyable", 22], ["buyable", 23], ["buyable", 24], ["buyable", 25]]]
+                    ["row", [["buyable", 21], ["buyable", 22], ["buyable", 23], ["buyable", 24], ["buyable", 25]]],
+                    ["display-text", function() {
+                        return `<div style="margin-top: 16px; font-size: 14px; color: #aaaaaa; text-align: center;">生成器能量效果的软上限已于 v1.006 删掉</div>`;
+                    }]
                 ]
             },
-            "挑战": {
-                content: ["challenges", ["display-text", "<br><br>"], ["row", [["clickable", 12]]]],
+                                             "挑战": {
+                content: [
+                    ["display-text", function() {
+                        let count = getChallengesCompleted();
+                        let ipMult = 1 + count;
+                        return `<div style="font-size:20px; margin-bottom:6px;">无限挑战完成数：<h2 style="color:#ff66dd; display:inline; margin:0; text-shadow:0px 0px 5px #ff66dd;">${count}</h2> / <h2 style="color:#ff66dd; display:inline; margin:0; text-shadow:0px 0px 5px #ff66dd;">9</h2></div>
+                            <div style="font-size:20px; margin-bottom:6px;">加成无限点数获取：<h2 style="color:#ff66dd; display:inline; margin:0; text-shadow:0px 0px 5px #ff66dd;">×${ipMult}</h2></div>`;
+                    }],
+                    "challenges",
+                    ["display-text", "<br><br>"],
+                    ["row", [["clickable", 12]]],
+                    ["display-text", "<div style='color:#aaa; font-size:14px; margin-top:8px;'>如果出现无限挑战达到指定分数却无法完成时 可尝试刷新页面</div>"]
+                ],
                 unlocked: () => hasUpgrade('inf', 22)
             },
             "星星": {
@@ -1782,6 +1971,7 @@ addLayer("inf", {
         ["microtabs", "main"]
     ]
 })
+
 addLayer("prog", {
     name: "递进器",
     symbol: "递进器",
@@ -1803,11 +1993,9 @@ addLayer("prog", {
         ensureProgData();
         let energy = getProgEnergy();
 
-        // 购买项12：递进速度 (10/9)^x 次/秒
         let lvl12 = sanitizeDec(player.prog.buyables[12], 0);
         let rate = new Decimal(10).div(9).pow(lvl12);
 
-        // 购买项11：倍率 = 1 + x%，0级时正好是1，不增长
         let lvl11 = sanitizeDec(player.prog.buyables[11], 0);
         let multPerStep = new Decimal(1).add(lvl11.div(100));
 
@@ -1913,7 +2101,7 @@ addLayer("prog", {
         },
     },
 
-        clickables: {
+    clickables: {
         11: {
             title() { return "递进坍缩"; },
             display() {
@@ -1957,7 +2145,7 @@ addLayer("prog", {
     tabFormat: [
         ["display-text", function() { return getPointsDisplay() }],
         "main-display",
-                ["display-text", function() {
+        ["display-text", function() {
             ensureProgData();
             let lvl11 = sanitizeDec(player.prog.buyables[11], 0);
             let lvl12 = sanitizeDec(player.prog.buyables[12], 0);
@@ -1974,19 +2162,20 @@ addLayer("prog", {
             return `<div style="font-size:18px; margin-top:6px;">递进能量效果（加成所有生成器）：×<h2 style="color:#67eef0; display:inline; margin:0; text-shadow:0px 0px 5px #67eef0;">${format(eff)}</h2></div>
                     <div style="font-size:14px; color:#aaa; margin-top:2px;">公式：[lg(10 + ${format(energy)})]^${format(new Decimal(3).add(getProgCoreExpBonus()))}</div>`;
         }],
-                ["display-text", function() {
+        ["display-text", function() {
             ensureProgData();
             let cores = getProgCores();
             let limit = sanitizeDec(player.prog.buyables[13], 0);
             return `<div style="font-size:18px; margin-top:6px;">递进核心数量：<h2 style="color:#00d7ff; display:inline; margin:0; text-shadow:0px 0px 5px #00d7ff;">${formatWhole(cores)}</h2> / <h2 style="color:#00d7ff; display:inline; margin:0; text-shadow:0px 0px 5px #00d7ff;">${formatWhole(limit)}</h2></div>`;
         }],
                 ["display-text", function() {
-            ensureProgData();
-            let cores = getProgCores();
-            if (cores.lte(0)) return "";
-            let expBonus = getProgCoreExpBonus();
-            let geBonus = getProgCoreGEBonus();
-            let ipMult = new Decimal(10).pow(cores);
+                ensureProgData();
+                let cores = getProgCores();
+                if (cores.lte(0)) return "";
+                let expBonus = getProgCoreExpBonus();
+                let geBonus = getProgCoreGEBonus();
+                let perCore = (typeof hasMilestone === 'function' && hasMilestone('et', 3)) ? 20 : 10;
+                let ipMult = new Decimal(perCore).pow(cores);
             return `<div style="font-size:16px; color:#aaa; margin-top:4px; line-height: 1.8;">
                 核心效果：递进效果指数 +<h2 style="color:#67eef0; display:inline; margin:0; text-shadow:0px 0px 5px #67eef0;">${format(expBonus)}</h2> ｜ 生成器指数 +<h2 style="color:#00d7ff; display:inline; margin:0; text-shadow:0px 0px 5px #00d7ff;">${format(geBonus)}</h2> ｜ IP 获取 ×<h2 style="color:#ff66dd; display:inline; margin:0; text-shadow:0px 0px 5px #ff66dd;">${format(ipMult)}</h2>
             </div>`;
@@ -1995,5 +2184,497 @@ addLayer("prog", {
         ["row", [["buyable", 11], ["buyable", 12], ["buyable", 13]]],
         ["display-text", "<br>"],
         ["clickable", 11],
-    ],
+        ["display-text", function() {
+            let t = getProgTimeToNextCore();
+            return `<div style="font-size:14px; color:#aaa; margin-top:4px;">距离下一个递进核心：<span style="color:#67eef0;">${formatProgTime(t)}</span></div>`;
+        }],
+        ["display-text", function() {
+            let t = getProgTimeToMaxCores();
+            return `<div style="font-size:14px; color:#aaa; margin-top:2px;">距离最大递进核心：<span style="color:#67eef0;">${formatProgTime(t)}</span></div>`;
+        }],
+        ["display-text", function() {
+        return `<div style="margin-top: 18px; font-size: 14px; color: #aaaaaa; line-height: 1.8; text-align: center;">
+                由于平衡问题，我们引入了类生成器内容<br>
+                递进器的内容并不止于此，请等待后续更新
+            </div>`;
+        }],
+        ],
+})
+
+addLayer("etside", {
+    name: "etsideLayer",
+    symbol() { return '↓ 永恒 ↓' },
+    symbolI18N() { return '↓ Eternity ↓' },
+    small: true,
+    nodeStyle: { "font-size": "15px", "height": "30px" },
+    position: 0,
+    row: 4,
+    startData() { return { unlocked: true, points: new Decimal(0) } },
+    color: "#fefefe",
+    type: "none",
+    tooltip() { return false },
+    layerShown() { return hasAchievement('ach', 106); },
+    tabFormat: []
+})
+
+addLayer("et", {
+    name: "永恒",
+    symbol: "永恒",
+    position: 1,
+    row: 4,
+    color: "#1992fe",
+    type: "none",
+    resource: "永恒点数",
+    startData() { return {
+        unlocked: true,
+        points: new Decimal(0),
+        etr: new Decimal(0),
+        ap: new Decimal(0),
+        challenges: {},
+        challengeCounts: {},
+        activeChallenge: null,
+        lastActiveChallenge: null,
+        lab: {
+            lp: new Decimal(0),
+            rp: new Decimal(0),
+            add: new Decimal(0),
+            factor: new Decimal(1),
+            exponent: new Decimal(1)
+        },
+        sn: new Decimal(0)
+    }},
+    layerShown() { return hasAchievement('ach', 106); },
+
+        update(diff) {
+        ensureEternityData();
+        
+        // 不在挑战时清空 lastActiveChallenge，保证每次进入都能触发一次重置
+        if (!player.et.activeChallenge) {
+            player.et.lastActiveChallenge = null;
+        }
+        
+        // 进入挑战检测：activeChallenge 非空且与上次不同 → 强制无奖励永恒重置
+        if (player.et.activeChallenge && player.et.lastActiveChallenge !== player.et.activeChallenge) {
+            player.et.lastActiveChallenge = player.et.activeChallenge;
+            doEternityReset(true);
+        }
+        
+        // 完成检测
+        if (player.et.activeChallenge && player.points && player.points.gte("1e30000")) {
+            let id = player.et.activeChallenge;
+            let count = getEternityChallengeCount(id);
+            if (count < 5) {
+                player.et.challengeCounts[id] = count + 1;
+                player.et.ap = sanitizeDec(player.et.ap, 0).add(1);
+            }
+            if (getEternityChallengeCount(id) >= 5) {
+                player.et.challenges[id] = true;
+            }
+            player.et.activeChallenge = null;
+            player.et.lastActiveChallenge = null;
+            resetForEternityChallenge();
+        }
+    },
+
+    doReset(resettingLayer) {
+        doEternityReset(true);
+    },
+
+    milestones: {
+        1: {
+            requirementDescription: "1 永恒",
+            effectDescription: "保留此前涉及到自动化的无限升级以及此前所有层级的解锁",
+            done() { return player.et && player.et.etr.gte(1); },
+            unlocked: () => true
+        },
+        2: {
+            requirementDescription: "2 永恒",
+            effectDescription: "解锁永恒升级",
+            done() { return player.et && player.et.etr.gte(2); },
+            unlocked: () => hasMilestone('et', 1)
+        },
+        11: {
+            requirementDescription: "拥有 1 个永恒升级",
+            effectDescription: "解锁自动购买无限升级",
+            done() { return player.et && player.et.upgrades && player.et.upgrades.length >= 1; },
+            unlocked: () => hasMilestone('et', 2)
+        },
+        12: {
+            requirementDescription: "拥有 4 个永恒升级",
+            effectDescription: "你可以最大购买无限生成器",
+            done() { return player.et && player.et.upgrades && player.et.upgrades.length >= 4; },
+            unlocked: () => hasMilestone('et', 11)
+        },
+        3: {
+            requirementDescription: "3 永恒",
+            effectDescription: "每个递进核心提供的 IP 加成 ×2（10× → 20×/个）",
+            done() { return player.et && player.et.etr.gte(3); },
+            unlocked: () => hasMilestone('et', 2)
+        },
+        4: {
+            requirementDescription: "5 永恒",
+            effectDescription: "解锁永恒挑战",
+            done() { return player.et && player.et.etr.gte(5); },
+            unlocked: () => hasMilestone('et', 3)
+        },
+        5: {
+            requirementDescription: "7 永恒",
+            effectDescription: "解锁自动购买无限生成器，且不消耗 IP",
+            done() { return player.et && player.et.etr.gte(7); },
+            unlocked: () => hasMilestone('et', 4)
+        },
+        13: {
+            requirementDescription: "拥有 7 个永恒升级",
+            effectDescription: "解锁实验室",
+            done() { return player.et && player.et.upgrades && player.et.upgrades.length >= 7; },
+            unlocked: () => hasMilestone('et', 12)
+        },
+    },
+
+    upgrades: {
+        rows: 11,
+        cols: 5,
+        11: {
+            title: "永恒增益IP",
+            description: "永恒次数加成 IP 获取",
+            cost: new Decimal(1),
+            currencyLayer: "et", currencyInternalName: "ap", currencyDisplayName: "升级点",
+            unlocked: () => true,
+            effect() {
+                if (player.et && player.et.etr) {
+                    return sanitizeDec(player.et.etr, 0).max(1);
+                }
+                return new Decimal(1);
+            },
+            effectDisplay() { return `×${format(this.effect())}`; }
+        },
+        12: {
+            title: "通用指数加成I",
+            description: "通用指数 +0.02",
+            cost: new Decimal(1),
+            currencyLayer: "et", currencyInternalName: "ap", currencyDisplayName: "升级点",
+            unlocked: () => true,
+            effect() { return new Decimal(0.02); },
+            effectDisplay() { return `+${format(this.effect())}`; }
+        },
+        13: {
+            title: "通用指数加成II",
+            description: "通用指数 +0.03",
+            cost: new Decimal(2),
+            currencyLayer: "et", currencyInternalName: "ap", currencyDisplayName: "升级点",
+            unlocked: () => true,
+            effect() { return new Decimal(0.03); },
+            effectDisplay() { return `+${format(this.effect())}`; }
+        },
+        14: {
+            title: "生产效率I",
+            description: "生产速度 ×1.4",
+            cost: new Decimal(3),
+            currencyLayer: "et", currencyInternalName: "ap", currencyDisplayName: "升级点",
+            unlocked: () => true,
+            effect() { return new Decimal(1.4); },
+            effectDisplay() { return `×${format(this.effect())}`; }
+        },
+        15: {
+            title: "生产效率II",
+            description: "生产速度 ×2.5",
+            cost: new Decimal(3),
+            currencyLayer: "et", currencyInternalName: "ap", currencyDisplayName: "升级点",
+            unlocked: () => true,
+            effect() { return new Decimal(2.5); },
+            effectDisplay() { return `×${format(this.effect())}`; }
+        },
+    },
+
+    challenges: {
+        rows: 2,
+        cols: 5,
+        11: {
+            name: "慢如蜗牛",
+            goal: new Decimal("1e30000"),
+            currencyDisplayName: "分",
+            unlocked: () => hasMilestone('et', 4),
+            doReset: function() {
+                doEternityReset(true);
+            },
+            fullDisplay: function() {
+                let count = getEternityChallengeCount(11);
+                let penalties = ETERNITY_CHALLENGE_PENALTY_MAP[11];
+                let rewards = ETERNITY_CHALLENGE_REWARD_MAP[11];
+                let curReward = count > 0 ? rewards[count - 1] : 1;
+                let nextPenalty = count < penalties.length ? penalties[count] : null;
+                let nextReward = count < rewards.length ? rewards[count] : null;
+                let curStr = `×${curReward}`;
+                let nextStr = nextReward ? `生产速度 ×${nextReward}` : `已满`;
+                let penaltyStr = nextPenalty ? `生产速度 /${nextPenalty}` : `—`;
+                return `<div style="text-align:left; line-height:1.6;">
+                    <div style="color:#333;">已完成：${count} / 5</div>
+                    <div>惩罚：${penaltyStr}</div>
+                    <div>目标：1e30000 分</div>
+                    <div>奖励：生产速度 ${curStr}（当前）</div>
+                    <div>下一次：${nextStr}</div>
+                </div>`;
+            },
+        },
+    },
+
+    clickables: {
+        11: {
+            title() { return "进行永恒重置"; },
+            display() {
+                let can = canEternity();
+                let gain = getEternityGain();
+                return `<div style="font-size:18px;margin:10px 0;">重置以获得 <span style="color:#1992fe;font-weight:bold;">${format(gain)}</span> 永恒点数</div>`;
+            },
+            canClick() { return canEternity(); },
+            onClick() { doEternityReset(); },
+            style() {
+                let can = canEternity();
+                return {
+                    "width": "320px", "height": "140px", "min-height": "140px", "border-radius": "10px",
+                    "border": "2px solid " + (can ? "#1992fe" : "#555555"),
+                    "background-color": can ? "#15273d" : "#2a2a2a", "color": "#ffffff",
+                    "cursor": can ? "pointer" : "not-allowed", "opacity": can ? "1" : "0.7",
+                    "padding": "8px", "text-align": "center", "transition": "background-color 0.15s, border-color 0.15s",
+                };
+            }
+        },
+        12: {
+            title() { return "重置永恒升级"; },
+            display() {
+                ensureEternityData();
+                let upgs = player.et.upgrades || [];
+                let refund = new Decimal(0);
+                for (let id of upgs) {
+                    let u = layers.et.upgrades[id];
+                    if (u && u.cost !== undefined) refund = refund.add(new Decimal(u.cost));
+                }
+                return `重置所有永恒升级并强制进行一次永恒重置<br>将返还 <b>${format(refund)}</b> 点升级点数`;
+            },
+            canClick() { return true; },
+            onClick() {
+                ensureEternityData();
+                let upgs = player.et.upgrades || [];
+                let refund = new Decimal(0);
+                for (let id of upgs) {
+                    let u = layers.et.upgrades[id];
+                    if (u && u.cost !== undefined) refund = refund.add(new Decimal(u.cost));
+                }
+                if (upgs.length > 0) {
+                    player.et.ap = sanitizeDec(player.et.ap, 0).add(refund);
+                    player.et.upgrades = [];
+                }
+                doEternityReset(true);
+            },
+            style() {
+                return {
+                    "width": "320px", "height": "110px", "min-height": "110px", "border-radius": "10px",
+                    "border": "2px solid #ff6699",
+                    "background-color": "#3d1b2a", "color": "#ffffff",
+                    "cursor": "pointer", "opacity": "1",
+                    "padding": "8px", "text-align": "center",
+                };
+            }
+        },
+    },
+
+    buyables: {
+        rows: 1,
+        cols: 3,
+        11: {
+            title: "点数购买升级点",
+            cost(x) { return new Decimal(10).pow(new Decimal(50000).add(new Decimal(25000).mul(x))); },
+            display() {
+                ensureEternityData();
+                let lvl = sanitizeDec(player.et.buyables[11], 0);
+                let price = new Decimal(10).pow(new Decimal(50000).add(new Decimal(25000).mul(lvl)));
+                return `<div>等级：${formatWhole(lvl)}</div>
+                    <div>购买后获得 1 升级点</div>
+                    <div>价格：${format(price)} 点数</div>`;
+            },
+            canAfford() {
+                ensureEternityData();
+                let lvl = sanitizeDec(player.et.buyables[11], 0);
+                let price = new Decimal(10).pow(new Decimal(50000).add(new Decimal(25000).mul(lvl)));
+                return player.points && !player.points.isNaN() && player.points.isFinite() && player.points.gte(price);
+            },
+            buy() {
+                ensureEternityData();
+                let lvl = sanitizeDec(player.et.buyables[11], 0);
+                let price = new Decimal(10).pow(new Decimal(50000).add(new Decimal(25000).mul(lvl)));
+                if (!player.points || player.points.isNaN() || !player.points.isFinite()) return;
+                if (!player.points.gte(price)) return;
+                player.points = player.points.sub(price);
+                player.et.buyables[11] = lvl.add(1);
+                player.et.ap = sanitizeDec(player.et.ap, 0).add(1);
+            },
+        },
+        12: {
+            title: "IP购买升级点",
+            cost(x) {
+                let c = new Decimal(10).pow(new Decimal(300).add(new Decimal(8).mul(x)));
+                return c.max(1);
+            },
+            display() {
+                ensureEternityData();
+                let lvl = sanitizeDec(player.et.buyables[12], 0);
+                let price = new Decimal(10).pow(new Decimal(300).add(new Decimal(8).mul(lvl))).max(1);
+                return `<div>等级：${formatWhole(lvl)}</div>
+                    <div>购买后获得 1 升级点</div>
+                    <div>价格：${format(price)} 无限点数</div>`;
+            },
+            canAfford() {
+                ensureEternityData();
+                let lvl = sanitizeDec(player.et.buyables[12], 0);
+                let price = new Decimal(10).pow(new Decimal(300).add(new Decimal(8).mul(lvl))).max(1);
+                return player.inf && player.inf.points && !player.inf.points.isNaN() && player.inf.points.isFinite() && player.inf.points.gte(price);
+            },
+            buy() {
+                ensureEternityData();
+                let lvl = sanitizeDec(player.et.buyables[12], 0);
+                let price = new Decimal(10).pow(new Decimal(300).add(new Decimal(8).mul(lvl))).max(1);
+                if (!player.inf || !player.inf.points || player.inf.points.isNaN() || !player.inf.points.isFinite()) return;
+                if (!player.inf.points.gte(price)) return;
+                player.inf.points = player.inf.points.sub(price);
+                player.et.buyables[12] = lvl.add(1);
+                player.et.ap = sanitizeDec(player.et.ap, 0).add(1);
+            },
+        },
+        13: {
+            title: "EP购买升级点",
+            cost(x) {
+                let c = new Decimal(2).pow(x)
+                    .mul(new Decimal(3).pow(new Decimal(x).sub(50)).max(1))
+                    .mul(new Decimal(5).pow(new Decimal(x).sub(150)).max(1));
+                return c.max(1);
+            },
+            display() {
+                ensureEternityData();
+                let lvl = sanitizeDec(player.et.buyables[13], 0);
+                let price = new Decimal(2).pow(lvl)
+                    .mul(new Decimal(3).pow(lvl.sub(50)).max(1))
+                    .mul(new Decimal(5).pow(lvl.sub(150)).max(1)).max(1);
+                return `<div>等级：${formatWhole(lvl)}</div>
+                    <div>购买后获得 1 升级点</div>
+                    <div>价格：${format(price)} 永恒点数</div>`;
+            },
+            canAfford() {
+                ensureEternityData();
+                let lvl = sanitizeDec(player.et.buyables[13], 0);
+                let price = new Decimal(2).pow(lvl)
+                    .mul(new Decimal(3).pow(lvl.sub(50)).max(1))
+                    .mul(new Decimal(5).pow(lvl.sub(150)).max(1)).max(1);
+                return player.et && player.et.points && !player.et.points.isNaN() && player.et.points.isFinite() && player.et.points.gte(price);
+            },
+            buy() {
+                ensureEternityData();
+                let lvl = sanitizeDec(player.et.buyables[13], 0);
+                let price = new Decimal(2).pow(lvl)
+                    .mul(new Decimal(3).pow(lvl.sub(50)).max(1))
+                    .mul(new Decimal(5).pow(lvl.sub(150)).max(1)).max(1);
+                if (!player.et || !player.et.points || player.et.points.isNaN() || !player.et.points.isFinite()) return;
+                if (!player.et.points.gte(price)) return;
+                player.et.points = player.et.points.sub(price);
+                player.et.buyables[13] = lvl.add(1);
+                player.et.ap = sanitizeDec(player.et.ap, 0).add(1);
+            },
+        },
+    },
+
+    microtabs: {
+        main: {
+            "里程碑": {
+                content: [
+                    ["display-text", function() {
+                        ensureEternityData();
+                        let etr = getCurrentEtr();
+                        let mult = getEternityMultBonus(etr);
+                        let infB = getEternityInfBonus(etr);
+                        let gpB = getEternityGPBonus(etr);
+                        let sd = getEternityStardustBonus(etr);
+                        let h2 = (c, v) => `<h2 style="color:${c}; display:inline; margin:0; text-shadow:0px 0px 5px ${c};">${format(v)}</h2>`;
+                        return `<div style="font-size:16px; color:#aaa; margin-top:4px;">永恒加成：</div>
+                        <div style="display:flex; flex-wrap:wrap; gap:8px 22px; justify-content:center; margin-top:4px; font-size:15px;">
+                            <div>乘数获取：×${h2('#ff5555', mult)}</div>
+                            <div>工厂效率：×${h2('#ff9900', mult)}</div>
+                            <div>晋升经验：×${h2('#4bdc13', mult)}</div>
+                            <div>无限获取：×${h2('#ff66dd', infB)}</div>
+                            <div>GP 获取：×${h2('#00ff00', gpB)}</div>
+                            <div>星尘获取：×${h2('#87ceeb', sd)}</div>
+                        </div>`;
+                    }],
+                    ["display-text", "<br>"],
+                    ["microtabs", "milsub"]
+                ]
+            },
+            "升级": {
+                unlocked: () => hasMilestone('et', 2),
+                content: [
+                    ["display-text", function() {
+                        ensureEternityData();
+                        let total = sanitizeDec(player.et.buyables[11], 0)
+                            .add(sanitizeDec(player.et.buyables[12], 0))
+                            .add(sanitizeDec(player.et.buyables[13], 0));
+                        let cur = sanitizeDec(player.et.ap, 0);
+                        return `<div style="font-size:20px; margin-top:5px;">升级点数：<h2 style="color:#ff6699; display:inline; margin:0; text-shadow:0px 0px 5px #ff6699;">${format(cur)}</h2> / <h2 style="color:#ff6699; display:inline; margin:0; text-shadow:0px 0px 5px #ff6699;">${format(total)}</h2></div>`;
+                    }],
+                    ["display-text", function() {
+                        ensureEternityData();
+                        let upgs = (player.et.upgrades || []).length;
+                        return `<div style="font-size:16px; margin-top:3px;">已购买永恒升级：<h2 style="color:#ff6699; display:inline; margin:0; text-shadow:0px 0px 5px #ff6699;">${formatWhole(upgs)}</h2> 个</div>`;
+                    }],
+                    ["display-text", "<br>"],
+                    "upgrades",
+                    ["display-text", "<br>"],
+                    "buyables",
+                    ["display-text", "<br>"],
+                    ["clickable", 12],
+                ]
+            },
+                       "挑战": {
+                unlocked: () => hasMilestone('et', 4),
+                content: [
+                    ["display-text", function() {
+                        ensureEternityData();
+                        let done = getEternityChallengesCompletedCount();
+                        return `<div style="font-size:20px; margin-top:5px;">
+                            永恒挑战完成数：<h2 style="color:#1992fe; display:inline; margin:0; text-shadow:0px 0px 5px #1992fe;">${formatWhole(done)}</h2> / <h2 style="color:#1992fe; display:inline; margin:0; text-shadow:0px 0px 5px #1992fe;">50</h2>
+                        </div>
+                        <div style="font-size:20px; margin-top:3px;">
+                            提供 +<h2 style="color:#ff6699; display:inline; margin:0; text-shadow:0px 0px 5px #ff6699;">${formatWhole(done)}</h2> 免费升级点数
+                        </div>`;
+                    }],
+                    ["display-text", "<br>"],
+                    "challenges",
+                    ["display-text", function() {
+                        return `<div style="margin-top: 10px; font-size: 14px; color: #aaa; text-align: center;">进入挑战时会强制打破无限</div>`;
+                    }],
+                ]
+            },
+        },
+        milsub: {
+            "永恒里程碑": {
+                content: [["milestones", [1, 2, 3, 4, 5]]]
+            },
+            "升级里程碑": {
+                content: [["milestones", [11, 12, 13]]]
+            },
+            "挑战里程碑": {
+                content: [
+                    ["display-text", "<div style='color:#aaa;'>挑战里程碑（待开发）</div>"]
+                ]
+            }
+        }
+    },
+
+    tabFormat: [
+        ["display-text", function() { return getPointsDisplay() }],
+        "main-display",
+        ["display-text", function() {
+            ensureEternityData();
+            return `<div style="font-size:20px;color:#fefefe;margin-bottom:10px;margin-top:5px;">你有 <h2 style="color: #1992fe; display: inline; margin: 0; text-shadow: 0px 0px 5px #1992fe;">${formatWhole(player.et.etr)}</h2> 永恒</div>`;
+        }],
+        ["clickable", 11],
+        ["microtabs", "main"]
+    ]
 })
