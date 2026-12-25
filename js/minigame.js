@@ -12,7 +12,7 @@ addLayer("side", {
     color: "#fefefe",
     type: "none",
     tooltip() { return false },
-    layerShown() { return hasUpgrade('inf', 94); },
+    layerShown() { return hasUpgrade('inf', 94) || hasMilestone('et', 1); },
     tabFormat: []
 })
 
@@ -26,7 +26,7 @@ addLayer("minigame1", {
     resource: "数值",
     resetsNothing: true,
     startData() { return { unlocked: true, points: new Decimal(0), gotImaginary: false, credits: new Decimal(0) } },
-    layerShown() { return hasUpgrade('inf', 94); },
+    layerShown() { return hasUpgrade('inf', 94) || hasMilestone('et', 1); },
     
     milestones: {
         0: {
@@ -122,11 +122,17 @@ addLayer("minigame1", {
             done() { return player.minigame1.points.eq(-1); }, 
             unlocked: () => true 
         },
-        42: { 
-            name: "负无限？", 
-            tooltip: "数值为 -(2<sup>1024</sup>)<br><br>奖励：无限获取 ×1.6", 
-            done() { return player.minigame1.points.eq(new Decimal(2).pow(1024).mul(-1)); }, 
-            unlocked: () => true 
+        42: {
+            name: "负无限？",
+            tooltip: "数值为 -(2<sup>1024</sup>)<br><br>奖励：无限获取 ×1.6",
+            done() {
+                let p = player.minigame1.points;
+                if (!p.lt(0)) return false; // 必须是负数
+                let absP = p.mul(-1); // 取绝对值
+                let target = new Decimal(2).pow(1024);
+                return absP.gte(target.mul(0.99)) && absP.lte(target.mul(1.01));
+            },
+            unlocked: () => true
         },
         43: { 
             name: "负的大数", 
